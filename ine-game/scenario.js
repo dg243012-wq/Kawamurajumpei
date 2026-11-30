@@ -62,6 +62,7 @@ const GAME_ASSETS = {
     ine: "./images/ine-1.png",
     "friend-kari": "./images/friend-kari.png",
     "teacher-kari": "./images/teacher-kari.png",
+    "ine-1": "./images/ine-1.png",
   },
   ui: {
     titleLogo: "",

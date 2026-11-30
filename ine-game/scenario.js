@@ -59,7 +59,6 @@ const GAME_ASSETS = {
     "classroom-front-1": "./images/classroom-front-1.png",
   },
   chara: {
-    ine: "./images/ine-1.png",
     "friend-kari": "./images/friend-kari.png",
     "teacher-kari": "./images/teacher-kari.png",
     "ine-1": "./images/ine-1.png",

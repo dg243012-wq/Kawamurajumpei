@@ -48,17 +48,17 @@ const DUMMY_CHARA = "data:image/svg+xml;utf8," + encodeURIComponent(`
 </svg>`);
 
 // ==========================================
-// 2. 画像の登録（差し替え時はここを変更）
+// 2. 画像の登録（実際のファイル名に書き換え）
 // ==========================================
 const GAME_ASSETS = {
   bg: {
-    title: DUMMY_BG,
-    street: DUMMY_BG,
-    "town-1": DUMMY_BG,         // ← ハイフン(-)を含む名前は "" で囲む
+    title: "./images/title.png",            // タイトル画面の背景
+    street: "./images/street.png",          // 通学路の背景
+    "town-1": "./images/town-1.png",        // town-1 の背景
   },
   chara: {
-    ine: DUMMY_CHARA,
-    "friend-kari": DUMMY_CHARA, // ← ハイフン(-)を含む名前は "" で囲む
+    ine: "./images/ine.png",                // 稲の立ち絵
+    "friend-kari": "./images/friend-kari.png", // 友人の立ち絵
   },
   ui: {
     titleLogo: "",

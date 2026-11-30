@@ -56,10 +56,12 @@ const GAME_ASSETS = {
     street: "./images/street.png",
     "town-1": "./images/town-1.png",
     "school-gate-1": "./images/school-gate-1.png",
+    "classroom-front-1": "./images/classroom-front-1.png",
   },
   chara: {
     ine: "./images/ine-1.png",
     "friend-kari": "./images/friend-kari.png",
+    "teacher-kari": "./images/teacher-kari.png",
   },
   ui: {
     titleLogo: "",
@@ -140,6 +142,7 @@ const SCRIPT_TEXT = `
 # 水 産雄
 ちぇ、夢のないやつめ
 
+@bg classroom-front-1
 # 農 林雄
 なくて結構。それよりお前、進路希望の提出物出したか？あれ、今日の朝礼までじゃなかったか？
 -> *route-1_end
@@ -160,6 +163,7 @@ const SCRIPT_TEXT = `
 # 水 産雄
 夢くらい見させてくれよ！
 
+@bg classroom-front-1
 # 農 林雄
 悪かったな。それよりお前、進路希望の提出物出したか？あれ、今日の朝礼までじゃなかったか？
 -> *route-1_end
@@ -171,6 +175,49 @@ const SCRIPT_TEXT = `
 # 農 林雄
 夢を見るより先に、現実見るんだな
 
-# 
+@chara friend-kari 中心 -> 無
+#
 自分の席に着き、大慌てでプリントを仕上げる友の背中を鑑賞する。
+
+キーンコーンカーンコーン
+
+チャイムが鳴り、掲示物を見ていた人も窓際で談笑していた人も揃って席に着く
+
+起立、礼
+
+おはようございます
+
+着席
+
+生徒がそろって席に着き、目の前の先生に視線を向ける
+
+@chara teacher-kari 無 -> 中心
+# 先生
+え〜今日はとっても重要な連絡があります
+
+なんと、このクラスに転校生が来ました！
+
+#
+教室が一瞬にして喧騒に包まれる、人があっちこっちを向き、それぞれの憶測を話し出す
+
+# 先生
+はいはいみなさん落ち着いて、とりあえず入ってもらいましょう
+
+@chara teacher-kari 中心 -> 無
+#
+教室が一瞬にして静かになる
+
+皆が揃いも揃って開くドアを見つめる
+
+@chara ine-1 右画面外 -> 中心
+# 稲
+‥
+
+#
+その姿にみな息をのんだ
+
+黒板の緑にも劣らぬ青々とした稈についた葉を朝露が照らす
+
+# 先生
+え〜、〇〇高校から転校してきた『稲』さんです、みなさん仲良くしてくださいね
 `;

@@ -537,7 +537,7 @@
     <!-- 通知表示 -->
     <div id="toast" class="hidden"></div>
 
-    <!-- バックログ画面 -->
+    <!-- バックログモーダル -->
     <div id="log-modal" class="hidden">
       <div id="log-panel">
         <div id="log-header">
@@ -563,7 +563,7 @@
   <script src="./scenario.js"></script>
 
   <script>
-    const SAVE_KEY = "novel_game_save_v8";
+    const SAVE_KEY = "novel_game_save_v9";
     const TEXT_SPEED_MS = 30;
     const SLIDE_DURATION_MS = 500;
     const FADE_DURATION_MS = 280;
@@ -741,10 +741,12 @@
       return img;
     }
 
-    function updateCharacterObject(step, immediate = false) {
-      const src = resolveAsset("chara", step.chara);
-      const explicitFrom = step.charaExplicitFrom ? step.charaFrom : null;
-      const toPos = step.charaTo || (src ? "center" : "none");
+    function updateCharacterObject(charaCmd, immediate = false) {
+      if (!charaCmd) return;
+
+      const src = resolveAsset("chara", charaCmd.key);
+      const explicitFrom = charaCmd.explicitFrom ? charaCmd.from : null;
+      const toPos = charaCmd.to || (src ? "center" : "none");
 
       if (!src && toPos === "none" && !activeCharaEl) {
         clearAllCharaObjects();
@@ -992,7 +994,6 @@
         document.title = GAME_TITLE;
       }
 
-      // タイトル背景の読み込み
       const titleBgSrc = resolveAsset("bg", "title") || resolveAsset("bg", "street");
       if (titleBgSrc) {
         titleBg.src = titleBgSrc;
@@ -1000,7 +1001,6 @@
         titleBg.style.display = "none";
       }
 
-      // タイトルキャラクターの読み込み（GAME_ASSETS.ui.titleChara が設定されていれば表示）
       const titleCharaSrc = resolveAsset("ui", "titleChara");
       if (titleCharaSrc) {
         titleChara.src = titleCharaSrc;
@@ -1015,49 +1015,21 @@
       }
     }
 
-    // ==================== シナリオ解析 ====================
+    // ==================== シナリオ解析（分岐ごとに状態を独立させる方式） ====================
     function parseScenario(rawText) {
       const lines = rawText.split(/\r?\n/);
       const steps = [];
       const labels = {};
 
-      let currentBg = "";
-      let currentChara = "";
-      let pendingCharaFrom = null;
-      let pendingCharaExplicitFrom = false;
-      let currentCharaTo = "none";
-      let currentName = "";
-      let currentUiHidden = false;
       let pendingUiPause = false;
       let pendingCharaMove = false;
-
-      const consumeCharaState = () => {
-        const state = {
-          chara: currentChara,
-          charaFrom: pendingCharaFrom,
-          charaExplicitFrom: pendingCharaExplicitFrom,
-          charaTo: currentCharaTo
-        };
-        pendingCharaFrom = null;
-        pendingCharaExplicitFrom = false;
-        pendingCharaMove = false;
-        if (isOffscreenPos(currentCharaTo) || currentCharaTo === "none") {
-          currentCharaTo = "none";
-          if (currentCharaTo === "none") currentChara = "";
-        }
-        return state;
-      };
+      let isUiCurrentlyHidden = false;
 
       const flushPendingPauseIfNeeded = () => {
         if (pendingUiPause || pendingCharaMove) {
-          const charaState = consumeCharaState();
-          steps.push({
-            type: "pause",
-            bg: currentBg,
-            ...charaState,
-            uiHidden: currentUiHidden
-          });
+          steps.push({ type: "pause" });
           pendingUiPause = false;
+          pendingCharaMove = false;
         }
       };
 
@@ -1087,70 +1059,66 @@
 
         if (line === "@wait") {
           pendingUiPause = false;
-          const charaState = consumeCharaState();
-          steps.push({
-            type: "pause",
-            bg: currentBg,
-            ...charaState,
-            uiHidden: currentUiHidden
-          });
+          pendingCharaMove = false;
+          steps.push({ type: "pause" });
           continue;
         }
 
+        // 背景変更コマンド（実行時に現在のルートで適用）
         if (line === "@bg" || line.startsWith("@bg ")) {
           const val = line.slice(3).trim();
-          currentBg = (val === "off" || val === "none" || val === "hide" || val === "無") ? "" : val;
+          const bg = (val === "off" || val === "none" || val === "hide" || val === "無") ? "" : val;
+          steps.push({ type: "cmd_bg", bg });
           continue;
         }
 
+        // キャラ変更コマンド（実行時に現在のルートで適用）
         if (line === "@chara" || line.startsWith("@chara ") || line.startsWith("@move ")) {
           if (pendingCharaMove) {
             flushPendingPauseIfNeeded();
           }
-          const arg = line.startsWith("@move ") ? line.slice(6) : line.slice(6);
-          const parsed = parseCharaDirective(arg, currentChara);
-          currentChara = parsed.key;
-          pendingCharaFrom = parsed.from;
-          pendingCharaExplicitFrom = parsed.explicitFrom;
-          currentCharaTo = parsed.to;
+          const arg = line.slice(6);
+          steps.push({ type: "cmd_chara", arg });
           pendingCharaMove = true;
           continue;
         }
 
+        // メッセージウィンドウ表示オンオフコマンド
         if (line === "@ui" || line.startsWith("@ui ")) {
           const mode = line.slice(3).trim();
           const nextHidden = (mode === "" || mode === "hide" || mode === "none" || mode === "off" || mode === "無");
-          if (currentUiHidden && !nextHidden) {
+          if (isUiCurrentlyHidden && !nextHidden) {
             flushPendingPauseIfNeeded();
           }
-          currentUiHidden = nextHidden;
-          if (currentUiHidden) {
+          isUiCurrentlyHidden = nextHidden;
+          steps.push({ type: "cmd_ui", uiHidden: nextHidden });
+          if (nextHidden) {
             pendingUiPause = true;
           }
           continue;
         }
 
+        // 章タイトル・中央テロップ
         if (line.startsWith("##")) {
           pendingUiPause = false;
+          pendingCharaMove = false;
           const text = line.slice(2).trim();
-          const charaState = consumeCharaState();
-          steps.push({
-            type: "telop",
-            text,
-            bg: currentBg,
-            ...charaState
-          });
+          steps.push({ type: "telop", text });
           continue;
         }
 
+        // 名前変更コマンド
         if (line === "#" || line.startsWith("# ")) {
           const val = line.slice(1).trim();
-          currentName = (val === "off" || val === "none" || val === "hide" || val === "無") ? "" : val;
+          const name = (val === "off" || val === "none" || val === "hide" || val === "無") ? "" : val;
+          steps.push({ type: "cmd_name", name });
           continue;
         }
 
+        // 選択肢
         if (line.startsWith("?")) {
           pendingUiPause = false;
+          pendingCharaMove = false;
           const choiceStr = line.slice(1).trim();
           const choices = choiceStr.split("|").map(part => {
             const [label, targetRaw] = part.split("->");
@@ -1160,33 +1128,36 @@
             };
           });
 
-          const prevStep = steps[steps.length - 1];
-          if (prevStep && prevStep.type === "say") {
-            prevStep.choices = choices;
+          // 直前の表示ステップ（say）を探して選択肢を紐づける
+          let prevSay = null;
+          for (let i = steps.length - 1; i >= 0; i--) {
+            if (steps[i].type === "say") {
+              prevSay = steps[i];
+              break;
+            }
+            if (steps[i].type === "telop" || steps[i].type === "pause") {
+              break;
+            }
+          }
+
+          if (prevSay) {
+            prevSay.choices = choices;
           } else {
-            const charaState = consumeCharaState();
             steps.push({
               type: "say",
-              name: currentName,
               text: "",
-              bg: currentBg,
-              ...charaState,
-              uiHidden: currentUiHidden,
               choices
             });
           }
           continue;
         }
 
+        // 通常セリフ
         pendingUiPause = false;
-        const charaState = consumeCharaState();
+        pendingCharaMove = false;
         steps.push({
           type: "say",
-          name: currentName,
           text: line,
-          bg: currentBg,
-          ...charaState,
-          uiHidden: currentUiHidden,
           choices: null
         });
       }
@@ -1204,6 +1175,41 @@
     let currentTypingItems = [];
     let historyLog = [];
 
+    // 実行中のルート状態を保持する変数（分岐ルートごとに独立して変化する）
+    let runtimeState = {
+      bg: "",
+      charaKey: "",
+      charaPos: "none",
+      name: "",
+      uiHidden: false
+    };
+
+    function resetRuntimeState() {
+      runtimeState = {
+        bg: "",
+        charaKey: "",
+        charaPos: "none",
+        name: "",
+        uiHidden: false
+      };
+      bgImage.src = "";
+      bgImage.style.display = "none";
+      clearAllCharaObjects();
+      charaName.textContent = "";
+      nameBox.classList.add("hidden");
+      uiLayer.classList.remove("hidden");
+    }
+
+    function applyBgToScreen(bgKey) {
+      const bgSrc = resolveAsset("bg", bgKey);
+      if (bgSrc) {
+        bgImage.src = bgSrc;
+        bgImage.style.display = "block";
+      } else {
+        bgImage.style.display = "none";
+      }
+    }
+
     function finishTypingImmediately() {
       clearInterval(typingTimer);
       for (const item of currentTypingItems) {
@@ -1216,7 +1222,7 @@
       clearInterval(typingTimer);
       isTyping = false;
       hideChoices();
-      clearAllCharaObjects();
+      resetRuntimeState();
       telopLayer.classList.add("hidden");
       logModal.classList.add("hidden");
       closeGlossary();
@@ -1272,19 +1278,63 @@
 
     function renderStep(index, skipTyping = false) {
       let guard = 0;
-      while (GAME_STEPS[index] && GAME_STEPS[index].type === "jump") {
-        const target = GAME_STEPS[index].target;
-        if (target === "title") {
-          returnToTitle();
-          return;
+
+      // 画面停止を伴わない設定変更コマンド（@bg / @chara / # / @ui / ->）を順番に実行
+      while (GAME_STEPS[index]) {
+        const s = GAME_STEPS[index];
+
+        if (s.type === "jump") {
+          if (s.target === "title") {
+            returnToTitle();
+            return;
+          }
+          if (!(s.target in GAME_LABELS) || guard > 50) {
+            showToast(`飛び先「*${s.target}」が見つかりません`);
+            return;
+          }
+          index = GAME_LABELS[s.target];
+          currentIndex = index;
+          guard++;
+          continue;
         }
-        if (!(target in GAME_LABELS) || guard > 50) {
-          showToast(`飛び先「*${target}」が見つかりません`);
-          return;
+
+        if (s.type === "cmd_bg") {
+          runtimeState.bg = s.bg;
+          applyBgToScreen(runtimeState.bg);
+          index++;
+          currentIndex = index;
+          continue;
         }
-        index = GAME_LABELS[target];
-        currentIndex = index;
-        guard++;
+
+        if (s.type === "cmd_chara") {
+          const parsed = parseCharaDirective(s.arg, runtimeState.charaKey);
+          runtimeState.charaKey = parsed.key;
+          runtimeState.charaPos = parsed.to;
+          updateCharacterObject(parsed, skipTyping);
+          if (isOffscreenPos(parsed.to) || parsed.to === "none") {
+            runtimeState.charaPos = "none";
+            if (parsed.to === "none") runtimeState.charaKey = "";
+          }
+          index++;
+          currentIndex = index;
+          continue;
+        }
+
+        if (s.type === "cmd_name") {
+          runtimeState.name = s.name;
+          index++;
+          currentIndex = index;
+          continue;
+        }
+
+        if (s.type === "cmd_ui") {
+          runtimeState.uiHidden = s.uiHidden;
+          index++;
+          currentIndex = index;
+          continue;
+        }
+
+        break;
       }
 
       const step = GAME_STEPS[index];
@@ -1297,19 +1347,13 @@
       clearInterval(typingTimer);
       isTyping = false;
 
-      const bgSrc = resolveAsset("bg", step.bg);
-      if (bgSrc) {
-        bgImage.src = bgSrc;
-        bgImage.style.display = "block";
-      } else {
-        bgImage.style.display = "none";
-      }
+      // 現在のルートの背景を確実に反映
+      applyBgToScreen(runtimeState.bg);
 
-      updateCharacterObject(step, skipTyping);
-
+      // クリック待機
       if (step.type === "pause") {
         telopLayer.classList.add("hidden");
-        if (step.uiHidden) {
+        if (runtimeState.uiHidden) {
           uiLayer.classList.add("hidden");
         } else {
           uiLayer.classList.remove("hidden");
@@ -1317,6 +1361,7 @@
         return;
       }
 
+      // 章タイトル・中央テロップ
       if (step.type === "telop") {
         uiLayer.classList.add("hidden");
         telopText.textContent = step.text;
@@ -1333,16 +1378,17 @@
         return;
       }
 
+      // 通常セリフ
       telopLayer.classList.add("hidden");
 
-      if (step.uiHidden) {
+      if (runtimeState.uiHidden) {
         uiLayer.classList.add("hidden");
       } else {
         uiLayer.classList.remove("hidden");
       }
 
-      if (step.name) {
-        charaName.textContent = step.name;
+      if (runtimeState.name) {
+        charaName.textContent = runtimeState.name;
         nameBox.classList.remove("hidden");
       } else {
         charaName.textContent = "";
@@ -1353,7 +1399,7 @@
       if (step.text && (!lastLog || lastLog.index !== index)) {
         historyLog.push({
           index: index,
-          name: step.name || "",
+          name: runtimeState.name || "",
           text: step.text
         });
       }
@@ -1368,7 +1414,7 @@
       currentTypingItems = buildRichTextNodes(messageText, step.text);
       const totalChars = currentTypingItems.reduce((sum, item) => sum + item.fullText.length, 0);
 
-      if (skipTyping || totalChars === 0 || step.uiHidden) {
+      if (skipTyping || totalChars === 0 || runtimeState.uiHidden) {
         onTextComplete();
         return;
       }
@@ -1441,11 +1487,28 @@
       }, 1800);
     }
 
+    // ロード時に保存された画面状態（背景・キャラ・名前・UI表示）を復元する
+    function restoreSavedState(saveData) {
+      resetRuntimeState();
+      if (saveData.runtimeState) {
+        runtimeState = { ...runtimeState, ...saveData.runtimeState };
+        applyBgToScreen(runtimeState.bg);
+        if (runtimeState.charaKey && isVisibleOnScreenPos(runtimeState.charaPos)) {
+          updateCharacterObject({
+            key: runtimeState.charaKey,
+            from: null,
+            to: runtimeState.charaPos,
+            explicitFrom: false
+          }, true);
+        }
+      }
+    }
+
     document.getElementById("btn-start").addEventListener("click", (e) => {
       e.stopPropagation();
       currentIndex = 0;
       historyLog = [];
-      clearAllCharaObjects();
+      resetRuntimeState();
       titleScreen.classList.add("hidden");
       renderStep(currentIndex);
     });
@@ -1460,6 +1523,7 @@
       const saveData = JSON.parse(raw);
       currentIndex = saveData.currentIndex || 0;
       historyLog = saveData.historyLog || [];
+      restoreSavedState(saveData);
       titleScreen.classList.add("hidden");
       renderStep(currentIndex, true);
       showToast("ロードしました");
@@ -1482,7 +1546,11 @@
 
     document.getElementById("btn-save").addEventListener("click", (e) => {
       e.stopPropagation();
-      const saveData = { currentIndex, historyLog };
+      const saveData = {
+        currentIndex,
+        historyLog,
+        runtimeState: { ...runtimeState }
+      };
       localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
       showToast("セーブしました");
     });
@@ -1497,6 +1565,7 @@
       const saveData = JSON.parse(raw);
       currentIndex = saveData.currentIndex || 0;
       historyLog = saveData.historyLog || [];
+      restoreSavedState(saveData);
       renderStep(currentIndex, true);
       showToast("ロードしました");
     });

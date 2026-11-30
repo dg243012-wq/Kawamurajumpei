@@ -52,16 +52,17 @@ const DUMMY_CHARA = "data:image/svg+xml;utf8," + encodeURIComponent(`
 // ==========================================
 const GAME_ASSETS = {
   bg: {
-    title: "./images/title.png",            // タイトル画面の背景
-    street: "./images/street.png",          // 通学路の背景
-    "town-1": "./images/town-1.png",        // town-1 の背景
+    title: "./images/classroom-front-1.png", // ← タイトルの背景に classroom-front-1 を指定
+    street: "./images/street.png",
+    "town-1": "./images/town-1.png",
   },
   chara: {
-    ine: "./images/ine.png",                // 稲の立ち絵
-    "friend-kari": "./images/friend-kari.png", // 友人の立ち絵
+    ine: "./images/ine-1.png",
+    "friend-kari": "./images/friend-kari.png",
   },
   ui: {
     titleLogo: "",
+    titleChara: "./images/ine-1.png",        // ← タイトルの立ち絵に ine-1 を指定
   }
 };
 

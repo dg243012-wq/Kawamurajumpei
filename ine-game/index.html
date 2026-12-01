@@ -155,7 +155,7 @@
       overflow: hidden;
     }
 
-    /* 動的に生成されるキャラクターオブジェクト（足元中央基準で拡大縮小） */
+    /* 動的に生成されるキャラクターオブジェクト（中心基準で拡大縮小） */
     .chara-obj {
       position: absolute;
       bottom: 0;
@@ -163,7 +163,7 @@
       width: auto;
       max-width: none;
       object-fit: contain;
-      transform-origin: bottom center;
+      transform-origin: center center;
       will-change: left, transform, opacity;
     }
 
@@ -893,7 +893,8 @@
         const toPos = p.toPos || (existing ? existing.pos : (src ? "center" : "none"));
 
         const explicitFromSize = p.explicitFromSize ? p.fromSize : null;
-        const startSize = explicitFromSize || (existing ? existing.size : "medium");
+        // 最初からサイズだけ指定して登場する場合（@chara ine 大 など）は開始サイズからその大きさにする
+        const startSize = explicitFromSize || (existing ? existing.size : (p.toSize || "medium"));
         const endSize = p.toSize || explicitFromSize || (existing ? existing.size : "medium");
 
         if (toPos === "none") {

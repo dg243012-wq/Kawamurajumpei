@@ -9,7 +9,11 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
       user-select: none;
+      -webkit-user-drag: none;
     }
 
     body {
@@ -47,7 +51,7 @@
       justify-content: space-between;
       align-items: center;
       padding: calc(var(--h) * 0.14) calc(var(--w) * 0.05) calc(var(--h) * 0.12);
-      background-color: #000000; /* 水色(#87ceeb)からゲーム画面と同じ黒に統一 */
+      background-color: #000000;
       cursor: default;
     }
 
@@ -135,6 +139,7 @@
     #bg-image {
       position: absolute;
       inset: 0;
+      display: block;
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -570,6 +575,11 @@
     const SLIDE_DURATION_MS = 500;
     const FADE_DURATION_MS = 280;
 
+    // パソコンで連打・ドラッグしたときのテキスト選択（青反転）を完全に防止
+    document.addEventListener("selectstart", (e) => {
+      e.preventDefault();
+    });
+
     const gameContainer = document.getElementById("game-container");
     const titleScreen = document.getElementById("title-screen");
     const titleBg = document.getElementById("title-bg");
@@ -672,7 +682,6 @@
       }
     }
 
-    // トークン群から「キャラ名・位置・サイズ」を抽出する
     function parseSideTokens(tokens, allowKey) {
       let key = null;
       let pos = null;
@@ -698,7 +707,6 @@
 
     function parseCharaDirective(argStr, fallbackKey) {
       const trimmed = argStr.trim();
-      // @chara / @chara 無 / @chara off → 全員消去
       if (!trimmed || trimmed === "無" || trimmed === "off" || trimmed === "none" || trimmed === "hide") {
         return {
           clearAll: true,
@@ -754,8 +762,6 @@
       };
     }
 
-    // キャラクター名（key）ごとに複数のDOM要素を同時管理するマップ
-    // key -> { el, src, pos, size }
     const activeCharas = new Map();
     const dyingElements = new Set();
 
@@ -786,7 +792,6 @@
       return img;
     }
 
-    // 退場アニメーションを開始する共通処理
     function animateCharaExit(el, toPos, explicitFromPos, currentPos, currentSize) {
       dyingElements.add(el);
 
@@ -819,7 +824,6 @@
       }
     }
 
-    // 複数の @chara コマンドをまとめて同時に実行する
     function applyCharacterBatch(directives, lastKeyHint, immediate = false) {
       if (!directives || directives.length === 0) return lastKeyHint;
 
@@ -830,7 +834,6 @@
         return p;
       });
 
-      // 即時反映モード（ロード時など）
       if (immediate) {
         for (const p of parsedList) {
           if (p.clearAll) {
@@ -869,11 +872,9 @@
         return currentHint;
       }
 
-      // 全員を同時に動かすため、2段階（①開始位置・サイズを確定 → ②一斉にトランジション発火）で処理
       const animations = [];
 
       for (const p of parsedList) {
-        // 全員一括消去
         if (p.clearAll) {
           for (const [k, obj] of activeCharas.entries()) {
             animations.push(() => animateCharaExit(obj.el, "none", null, obj.pos, obj.size));
@@ -895,7 +896,6 @@
         const startSize = explicitFromSize || (existing ? existing.size : "medium");
         const endSize = p.toSize || explicitFromSize || (existing ? existing.size : "medium");
 
-        // パターン1：B地点が「無」の場合（そのキャラクターを消去）
         if (toPos === "none") {
           if (existing) {
             activeCharas.delete(key);
@@ -912,7 +912,6 @@
           continue;
         }
 
-        // パターン2：A地点が「画面外」（左画面外 / 右画面外）の場合
         if (isOffscreenPos(fromPos)) {
           if (existing) {
             removeElementSafely(existing.el);
@@ -935,7 +934,6 @@
           continue;
         }
 
-        // パターン3：A地点が「無」の場合（新しくオブジェクトを生み出す）
         if (fromPos === "none") {
           if (existing) {
             removeElementSafely(existing.el);
@@ -958,7 +956,6 @@
           continue;
         }
 
-        // パターン4：A地点が画面内（中心・右・左）の場合
         let targetEl = existing ? existing.el : null;
         const prevPos = existing ? existing.pos : fromPos;
         const prevSize = existing ? existing.size : startSize;
@@ -979,14 +976,12 @@
           }
         }
 
-        // B地点が「画面外」の場合 → スライドして完全に出たタイミングで消去
         if (isOffscreenPos(toPos)) {
           activeCharas.delete(key);
           animations.push(() => animateCharaExit(targetEl, toPos, null, fromPos, endSize));
           continue;
         }
 
-        // B地点が画面内（中心・右・左）の場合 → スライド＆サイズ変更アニメーション
         activeCharas.set(key, { el: targetEl, src, pos: toPos, size: endSize });
         const endSt = getPosAndSizeStyle(toPos, endSize);
         animations.push(() => {
@@ -997,7 +992,6 @@
         });
       }
 
-      // すべての開始位置・サイズを一括でブラウザに確定させてから、全員同時にアニメーション開始
       void charaLayer.offsetWidth;
       for (const run of animations) {
         run();
@@ -1089,6 +1083,7 @@
       const titleBgSrc = resolveAsset("bg", "title") || resolveAsset("bg", "street");
       if (titleBgSrc) {
         titleBg.src = titleBgSrc;
+        titleBg.style.display = "block";
       } else {
         titleBg.style.display = "none";
       }
@@ -1558,7 +1553,6 @@
       }, 1800);
     }
 
-    // セーブ・ロード用の現在表示キャラ一覧（位置・サイズ含む）を取得・復元
     function serializeActiveCharas() {
       const list = [];
       for (const [key, obj] of activeCharas.entries()) {

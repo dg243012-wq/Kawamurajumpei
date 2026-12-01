@@ -149,7 +149,7 @@
       overflow: hidden;
     }
 
-    /* 動的に生成されるキャラクターオブジェクト */
+    /* 動的に生成されるキャラクターオブジェクト（足元中央基準で拡大縮小） */
     .chara-obj {
       position: absolute;
       bottom: 0;
@@ -157,6 +157,7 @@
       width: auto;
       max-width: none;
       object-fit: contain;
+      transform-origin: bottom center;
       will-change: left, transform, opacity;
     }
 
@@ -563,7 +564,7 @@
   <script src="./scenario.js"></script>
 
   <script>
-    const SAVE_KEY = "novel_game_save_v9";
+    const SAVE_KEY = "novel_game_save_v11";
     const TEXT_SPEED_MS = 30;
     const SLIDE_DURATION_MS = 500;
     const FADE_DURATION_MS = 280;
@@ -609,9 +610,9 @@
       return key;
     }
 
-    // ==================== キャラクター位置・オブジェクト管理 ====================
+    // ==================== キャラクター位置・サイズ・複数オブジェクト同時管理 ====================
     function normalizePos(raw) {
-      if (!raw) return "center";
+      if (!raw) return null;
       const s = raw.trim();
       if (s === "中心" || s === "中央" || s === "center") return "center";
       if (s === "右" || s === "right") return "right";
@@ -622,6 +623,27 @@
       return null;
     }
 
+    function normalizeSize(raw) {
+      if (!raw) return null;
+      const s = raw.trim();
+      if (s === "大" || s === "large" || s === "big") return "large";
+      if (s === "中" || s === "medium" || s === "normal") return "medium";
+      if (s === "小" || s === "small") return "small";
+      return null;
+    }
+
+    function getSizeScale(size) {
+      switch (size) {
+        case "large":
+          return 1.5;          // 大 = 3/2倍
+        case "small":
+          return 2 / 3;        // 小 = 2/3倍
+        case "medium":
+        default:
+          return 1;            // 中 = デフォルト（等倍）
+      }
+    }
+
     function isOffscreenPos(pos) {
       return pos === "out_left" || pos === "out_right";
     }
@@ -630,91 +652,114 @@
       return pos === "center" || pos === "left" || pos === "right";
     }
 
-    function getPosStyle(pos) {
+    function getPosAndSizeStyle(pos, size = "medium") {
+      const scale = getSizeScale(size);
+      const scaleStr = `scale(${scale})`;
       switch (pos) {
         case "out_left":
-          return { left: "0%", transform: "translateX(-100%)" };
+          return { left: "0%", transform: `translateX(-100%) ${scaleStr}` };
         case "left":
-          return { left: "25%", transform: "translateX(-50%)" };
+          return { left: "25%", transform: `translateX(-50%) ${scaleStr}` };
         case "center":
-          return { left: "50%", transform: "translateX(-50%)" };
+          return { left: "50%", transform: `translateX(-50%) ${scaleStr}` };
         case "right":
-          return { left: "75%", transform: "translateX(-50%)" };
+          return { left: "75%", transform: `translateX(-50%) ${scaleStr}` };
         case "out_right":
-          return { left: "100%", transform: "translateX(0%)" };
+          return { left: "100%", transform: `translateX(0%) ${scaleStr}` };
         default:
-          return { left: "50%", transform: "translateX(-50%)" };
+          return { left: "50%", transform: `translateX(-50%) ${scaleStr}` };
       }
     }
 
-    function parseCharaDirective(argStr, prevCharaKey) {
+    // トークン群から「キャラ名・位置・サイズ」を抽出する
+    function parseSideTokens(tokens, allowKey) {
+      let key = null;
+      let pos = null;
+      let size = null;
+
+      for (const tok of tokens) {
+        const p = normalizePos(tok);
+        if (p) {
+          pos = p;
+          continue;
+        }
+        const sz = normalizeSize(tok);
+        if (sz) {
+          size = sz;
+          continue;
+        }
+        if (allowKey && !key) {
+          key = tok;
+        }
+      }
+      return { key, pos, size };
+    }
+
+    function parseCharaDirective(argStr, fallbackKey) {
       const trimmed = argStr.trim();
+      // @chara / @chara 無 / @chara off → 全員消去
       if (!trimmed || trimmed === "無" || trimmed === "off" || trimmed === "none" || trimmed === "hide") {
-        return { key: "", from: null, to: "none", explicitFrom: false };
+        return {
+          clearAll: true,
+          key: "",
+          fromPos: null,
+          toPos: "none",
+          explicitFromPos: false,
+          fromSize: null,
+          toSize: null,
+          explicitFromSize: false
+        };
       }
 
       if (trimmed.includes("->")) {
         const [leftPart, rightPart] = trimmed.split("->");
-        const tokens = leftPart.trim().split(/\s+/).filter(Boolean);
-        let key = prevCharaKey;
-        let fromRaw = "";
+        const leftTokens = leftPart.trim().split(/\s+/).filter(Boolean);
+        const rightTokens = rightPart.trim().split(/\s+/).filter(Boolean);
 
-        if (tokens.length === 1) {
-          const maybePos = normalizePos(tokens[0]);
-          if (maybePos) {
-            fromRaw = tokens[0];
-          } else {
-            key = tokens[0];
-          }
-        } else if (tokens.length >= 2) {
-          key = tokens[0];
-          fromRaw = tokens[1];
-        }
+        const leftParsed = parseSideTokens(leftTokens, true);
+        const rightParsed = parseSideTokens(rightTokens, false);
 
-        const fromPos = fromRaw ? (normalizePos(fromRaw) || "center") : null;
-        const toPos = normalizePos(rightPart.trim()) || "center";
+        const key = leftParsed.key || fallbackKey;
+        const fromPos = leftParsed.pos;
+        const toPos = rightParsed.pos;
+        const fromSize = leftParsed.size;
+        const toSize = rightParsed.size;
+
         return {
+          clearAll: false,
           key,
-          from: fromPos,
-          to: toPos,
-          explicitFrom: Boolean(fromPos)
+          fromPos,
+          toPos,
+          explicitFromPos: Boolean(fromPos),
+          fromSize,
+          toSize,
+          explicitFromSize: Boolean(fromSize)
         };
       }
 
       const tokens = trimmed.split(/\s+/).filter(Boolean);
-      if (tokens.length === 1) {
-        const maybePos = normalizePos(tokens[0]);
-        if (maybePos) {
-          return {
-            key: maybePos === "none" ? "" : prevCharaKey,
-            from: null,
-            to: maybePos,
-            explicitFrom: false
-          };
-        }
-        return {
-          key: tokens[0],
-          from: null,
-          to: "center",
-          explicitFrom: false
-        };
-      } else {
-        const key = tokens[0];
-        const toPos = normalizePos(tokens[1]) || "center";
-        return {
-          key: toPos === "none" ? "" : key,
-          from: null,
-          to: toPos,
-          explicitFrom: false
-        };
-      }
+      const parsed = parseSideTokens(tokens, true);
+      const isClearAll = !parsed.key && parsed.pos === "none" && !parsed.size;
+
+      return {
+        clearAll: isClearAll,
+        key: isClearAll ? "" : (parsed.key || fallbackKey),
+        fromPos: null,
+        toPos: parsed.pos,
+        explicitFromPos: false,
+        fromSize: null,
+        toSize: parsed.size,
+        explicitFromSize: false
+      };
     }
 
-    let activeCharaEl = null;
-    let activeCharaSrc = "";
-    let activeCharaPos = "none";
+    // キャラクター名（key）ごとに複数のDOM要素を同時管理するマップ
+    // key -> { el, src, pos, size }
+    const activeCharas = new Map();
+    const dyingElements = new Set();
 
     function removeElementSafely(el) {
+      dyingElements.delete(el);
       if (el && el.parentNode) {
         el.parentNode.removeChild(el);
       }
@@ -722,17 +767,16 @@
 
     function clearAllCharaObjects() {
       charaLayer.innerHTML = "";
-      activeCharaEl = null;
-      activeCharaSrc = "";
-      activeCharaPos = "none";
+      activeCharas.clear();
+      dyingElements.clear();
     }
 
-    function createCharaElement(src, pos, opacity = 1) {
+    function createCharaElement(src, pos, size = "medium", opacity = 1) {
       const img = document.createElement("img");
       img.src = src;
       img.alt = "";
       img.className = "chara-obj";
-      const st = getPosStyle(pos);
+      const st = getPosAndSizeStyle(pos, size);
       img.style.transition = "none";
       img.style.left = st.left;
       img.style.transform = st.transform;
@@ -741,177 +785,224 @@
       return img;
     }
 
-    function updateCharacterObject(charaCmd, immediate = false) {
-      if (!charaCmd) return;
+    // 退場アニメーションを開始する共通処理
+    function animateCharaExit(el, toPos, explicitFromPos, currentPos, currentSize) {
+      dyingElements.add(el);
 
-      const src = resolveAsset("chara", charaCmd.key);
-      const explicitFrom = charaCmd.explicitFrom ? charaCmd.from : null;
-      const toPos = charaCmd.to || (src ? "center" : "none");
-
-      if (!src && toPos === "none" && !activeCharaEl) {
-        clearAllCharaObjects();
-        return;
+      if (explicitFromPos && isVisibleOnScreenPos(explicitFromPos) && currentPos !== explicitFromPos) {
+        const st = getPosAndSizeStyle(explicitFromPos, currentSize);
+        el.style.transition = "none";
+        el.style.left = st.left;
+        el.style.transform = st.transform;
+        void el.offsetWidth;
       }
-
-      if (immediate) {
-        clearAllCharaObjects();
-        if (src && isVisibleOnScreenPos(toPos)) {
-          activeCharaEl = createCharaElement(src, toPos, 1);
-          activeCharaSrc = src;
-          activeCharaPos = toPos;
-        }
-        return;
-      }
-
-      Array.from(charaLayer.children).forEach(child => {
-        if (child !== activeCharaEl) {
-          removeElementSafely(child);
-        }
-      });
-
-      const fromPos = explicitFrom || (activeCharaEl ? activeCharaPos : "none");
-
-      if (toPos === "none") {
-        if (!activeCharaEl) {
-          clearAllCharaObjects();
-          return;
-        }
-        const dyingEl = activeCharaEl;
-        activeCharaEl = null;
-        activeCharaSrc = "";
-        activeCharaPos = "none";
-
-        if (explicitFrom && isVisibleOnScreenPos(explicitFrom)) {
-          const st = getPosStyle(explicitFrom);
-          dyingEl.style.transition = "none";
-          dyingEl.style.left = st.left;
-          dyingEl.style.transform = st.transform;
-          void dyingEl.offsetWidth;
-        }
-
-        dyingEl.style.transition = `opacity ${FADE_DURATION_MS}ms ease`;
-        dyingEl.style.opacity = "0";
-        setTimeout(() => removeElementSafely(dyingEl), FADE_DURATION_MS + 30);
-        return;
-      }
-
-      if (!src) {
-        clearAllCharaObjects();
-        return;
-      }
-
-      if (isOffscreenPos(fromPos)) {
-        if (activeCharaEl) {
-          removeElementSafely(activeCharaEl);
-          activeCharaEl = null;
-        }
-
-        const newEl = createCharaElement(src, fromPos, 1);
-        void newEl.offsetWidth;
-
-        if (isOffscreenPos(toPos)) {
-          activeCharaEl = null;
-          activeCharaSrc = "";
-          activeCharaPos = "none";
-
-          const endSt = getPosStyle(toPos);
-          newEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
-          newEl.style.left = endSt.left;
-          newEl.style.transform = endSt.transform;
-
-          let removed = false;
-          const cleanup = () => {
-            if (removed) return;
-            removed = true;
-            removeElementSafely(newEl);
-          };
-          newEl.addEventListener("transitionend", cleanup, { once: true });
-          setTimeout(cleanup, SLIDE_DURATION_MS + 60);
-        } else {
-          activeCharaEl = newEl;
-          activeCharaSrc = src;
-          activeCharaPos = toPos;
-
-          const endSt = getPosStyle(toPos);
-          newEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
-          newEl.style.left = endSt.left;
-          newEl.style.transform = endSt.transform;
-        }
-        return;
-      }
-
-      if (fromPos === "none") {
-        if (activeCharaEl) {
-          removeElementSafely(activeCharaEl);
-          activeCharaEl = null;
-        }
-
-        if (isOffscreenPos(toPos)) {
-          activeCharaEl = null;
-          activeCharaSrc = "";
-          activeCharaPos = "none";
-          return;
-        }
-
-        const newEl = createCharaElement(src, toPos, 0);
-        void newEl.offsetWidth;
-        newEl.style.transition = `opacity ${FADE_DURATION_MS}ms ease`;
-        newEl.style.opacity = "1";
-
-        activeCharaEl = newEl;
-        activeCharaSrc = src;
-        activeCharaPos = toPos;
-        return;
-      }
-
-      let targetEl = activeCharaEl;
-
-      if (!targetEl) {
-        targetEl = createCharaElement(src, fromPos, 1);
-      } else {
-        if (activeCharaSrc !== src) {
-          targetEl.src = src;
-        }
-        if (explicitFrom && activeCharaPos !== explicitFrom) {
-          const startSt = getPosStyle(explicitFrom);
-          targetEl.style.transition = "none";
-          targetEl.style.left = startSt.left;
-          targetEl.style.transform = startSt.transform;
-        }
-      }
-
-      void targetEl.offsetWidth;
 
       if (isOffscreenPos(toPos)) {
-        activeCharaEl = null;
-        activeCharaSrc = "";
-        activeCharaPos = "none";
-
-        const endSt = getPosStyle(toPos);
-        targetEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
-        targetEl.style.left = endSt.left;
-        targetEl.style.transform = endSt.transform;
+        const endSt = getPosAndSizeStyle(toPos, currentSize);
+        el.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
+        el.style.left = endSt.left;
+        el.style.transform = endSt.transform;
 
         let removed = false;
         const cleanup = () => {
           if (removed) return;
           removed = true;
-          removeElementSafely(targetEl);
+          removeElementSafely(el);
         };
-        targetEl.addEventListener("transitionend", cleanup, { once: true });
+        el.addEventListener("transitionend", cleanup, { once: true });
         setTimeout(cleanup, SLIDE_DURATION_MS + 60);
-        return;
+      } else {
+        el.style.transition = `opacity ${FADE_DURATION_MS}ms ease`;
+        el.style.opacity = "0";
+        setTimeout(() => removeElementSafely(el), FADE_DURATION_MS + 30);
+      }
+    }
+
+    // 複数の @chara コマンドをまとめて同時に実行する
+    function applyCharacterBatch(directives, lastKeyHint, immediate = false) {
+      if (!directives || directives.length === 0) return lastKeyHint;
+
+      let currentHint = lastKeyHint;
+      const parsedList = directives.map(d => {
+        const p = parseCharaDirective(d.arg, currentHint);
+        if (p.key) currentHint = p.key;
+        return p;
+      });
+
+      // 即時反映モード（ロード時など）
+      if (immediate) {
+        for (const p of parsedList) {
+          if (p.clearAll) {
+            clearAllCharaObjects();
+            continue;
+          }
+          const key = p.key;
+          if (!key) continue;
+          const src = resolveAsset("chara", key);
+          const existing = activeCharas.get(key);
+          const toPos = p.toPos || (existing ? existing.pos : (src ? "center" : "none"));
+          const toSize = p.toSize || (existing ? existing.size : "medium");
+
+          if (!src || !isVisibleOnScreenPos(toPos)) {
+            if (existing) {
+              removeElementSafely(existing.el);
+              activeCharas.delete(key);
+            }
+          } else {
+            if (existing) {
+              existing.el.src = src;
+              const st = getPosAndSizeStyle(toPos, toSize);
+              existing.el.style.transition = "none";
+              existing.el.style.left = st.left;
+              existing.el.style.transform = st.transform;
+              existing.el.style.opacity = "1";
+              existing.src = src;
+              existing.pos = toPos;
+              existing.size = toSize;
+            } else {
+              const el = createCharaElement(src, toPos, toSize, 1);
+              activeCharas.set(key, { el, src, pos: toPos, size: toSize });
+            }
+          }
+        }
+        return currentHint;
       }
 
-      activeCharaEl = targetEl;
-      activeCharaSrc = src;
-      activeCharaPos = toPos;
+      // 全員を同時に動かすため、2段階（①開始位置・サイズを確定 → ②一斉にトランジション発火）で処理
+      const animations = [];
 
-      const endSt = getPosStyle(toPos);
-      targetEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease, opacity ${FADE_DURATION_MS}ms ease`;
-      targetEl.style.left = endSt.left;
-      targetEl.style.transform = endSt.transform;
-      targetEl.style.opacity = "1";
+      for (const p of parsedList) {
+        // 全員一括消去
+        if (p.clearAll) {
+          for (const [k, obj] of activeCharas.entries()) {
+            animations.push(() => animateCharaExit(obj.el, "none", null, obj.pos, obj.size));
+          }
+          activeCharas.clear();
+          continue;
+        }
+
+        const key = p.key;
+        if (!key) continue;
+        const src = resolveAsset("chara", key);
+        const existing = activeCharas.get(key);
+
+        const explicitFromPos = p.explicitFromPos ? p.fromPos : null;
+        const fromPos = explicitFromPos || (existing ? existing.pos : "none");
+        const toPos = p.toPos || (existing ? existing.pos : (src ? "center" : "none"));
+
+        const explicitFromSize = p.explicitFromSize ? p.fromSize : null;
+        const startSize = explicitFromSize || (existing ? existing.size : "medium");
+        const endSize = p.toSize || explicitFromSize || (existing ? existing.size : "medium");
+
+        // パターン1：B地点が「無」の場合（そのキャラクターを消去）
+        if (toPos === "none") {
+          if (existing) {
+            activeCharas.delete(key);
+            animations.push(() => animateCharaExit(existing.el, "none", explicitFromPos, existing.pos, startSize));
+          }
+          continue;
+        }
+
+        if (!src) {
+          if (existing) {
+            removeElementSafely(existing.el);
+            activeCharas.delete(key);
+          }
+          continue;
+        }
+
+        // パターン2：A地点が「画面外」（左画面外 / 右画面外）の場合
+        if (isOffscreenPos(fromPos)) {
+          if (existing) {
+            removeElementSafely(existing.el);
+            activeCharas.delete(key);
+          }
+
+          const newEl = createCharaElement(src, fromPos, startSize, 1);
+
+          if (isOffscreenPos(toPos)) {
+            animations.push(() => animateCharaExit(newEl, toPos, null, fromPos, endSize));
+          } else {
+            activeCharas.set(key, { el: newEl, src, pos: toPos, size: endSize });
+            const endSt = getPosAndSizeStyle(toPos, endSize);
+            animations.push(() => {
+              newEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
+              newEl.style.left = endSt.left;
+              newEl.style.transform = endSt.transform;
+            });
+          }
+          continue;
+        }
+
+        // パターン3：A地点が「無」の場合（新しくオブジェクトを生み出す）
+        if (fromPos === "none") {
+          if (existing) {
+            removeElementSafely(existing.el);
+            activeCharas.delete(key);
+          }
+
+          if (isOffscreenPos(toPos)) {
+            continue;
+          }
+
+          const newEl = createCharaElement(src, toPos, startSize, 0);
+          activeCharas.set(key, { el: newEl, src, pos: toPos, size: endSize });
+          const endSt = getPosAndSizeStyle(toPos, endSize);
+          animations.push(() => {
+            newEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease, opacity ${FADE_DURATION_MS}ms ease`;
+            newEl.style.left = endSt.left;
+            newEl.style.transform = endSt.transform;
+            newEl.style.opacity = "1";
+          });
+          continue;
+        }
+
+        // パターン4：A地点が画面内（中心・右・左）の場合
+        let targetEl = existing ? existing.el : null;
+        const prevPos = existing ? existing.pos : fromPos;
+        const prevSize = existing ? existing.size : startSize;
+
+        if (!targetEl) {
+          targetEl = createCharaElement(src, fromPos, startSize, 1);
+        } else {
+          if (existing.src !== src) {
+            targetEl.src = src;
+          }
+          const needResetPos = explicitFromPos && prevPos !== explicitFromPos;
+          const needResetSize = explicitFromSize && prevSize !== explicitFromSize;
+          if (needResetPos || needResetSize) {
+            const startSt = getPosAndSizeStyle(fromPos, startSize);
+            targetEl.style.transition = "none";
+            targetEl.style.left = startSt.left;
+            targetEl.style.transform = startSt.transform;
+          }
+        }
+
+        // B地点が「画面外」の場合 → スライドして完全に出たタイミングで消去
+        if (isOffscreenPos(toPos)) {
+          activeCharas.delete(key);
+          animations.push(() => animateCharaExit(targetEl, toPos, null, fromPos, endSize));
+          continue;
+        }
+
+        // B地点が画面内（中心・右・左）の場合 → スライド＆サイズ変更アニメーション
+        activeCharas.set(key, { el: targetEl, src, pos: toPos, size: endSize });
+        const endSt = getPosAndSizeStyle(toPos, endSize);
+        animations.push(() => {
+          targetEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease, opacity ${FADE_DURATION_MS}ms ease`;
+          targetEl.style.left = endSt.left;
+          targetEl.style.transform = endSt.transform;
+          targetEl.style.opacity = "1";
+        });
+      }
+
+      // すべての開始位置・サイズを一括でブラウザに確定させてから、全員同時にアニメーション開始
+      void charaLayer.offsetWidth;
+      for (const run of animations) {
+        run();
+      }
+
+      return currentHint;
     }
 
     // ==================== 用語解説ウィンドウ ====================
@@ -1015,7 +1106,7 @@
       }
     }
 
-    // ==================== シナリオ解析（分岐ごとに状態を独立させる方式） ====================
+    // ==================== シナリオ解析 ====================
     function parseScenario(rawText) {
       const lines = rawText.split(/\r?\n/);
       const steps = [];
@@ -1064,7 +1155,6 @@
           continue;
         }
 
-        // 背景変更コマンド（実行時に現在のルートで適用）
         if (line === "@bg" || line.startsWith("@bg ")) {
           const val = line.slice(3).trim();
           const bg = (val === "off" || val === "none" || val === "hide" || val === "無") ? "" : val;
@@ -1072,18 +1162,13 @@
           continue;
         }
 
-        // キャラ変更コマンド（実行時に現在のルートで適用）
         if (line === "@chara" || line.startsWith("@chara ") || line.startsWith("@move ")) {
-          if (pendingCharaMove) {
-            flushPendingPauseIfNeeded();
-          }
           const arg = line.slice(6);
           steps.push({ type: "cmd_chara", arg });
           pendingCharaMove = true;
           continue;
         }
 
-        // メッセージウィンドウ表示オンオフコマンド
         if (line === "@ui" || line.startsWith("@ui ")) {
           const mode = line.slice(3).trim();
           const nextHidden = (mode === "" || mode === "hide" || mode === "none" || mode === "off" || mode === "無");
@@ -1098,7 +1183,6 @@
           continue;
         }
 
-        // 章タイトル・中央テロップ
         if (line.startsWith("##")) {
           pendingUiPause = false;
           pendingCharaMove = false;
@@ -1107,7 +1191,6 @@
           continue;
         }
 
-        // 名前変更コマンド
         if (line === "#" || line.startsWith("# ")) {
           const val = line.slice(1).trim();
           const name = (val === "off" || val === "none" || val === "hide" || val === "無") ? "" : val;
@@ -1115,7 +1198,6 @@
           continue;
         }
 
-        // 選択肢
         if (line.startsWith("?")) {
           pendingUiPause = false;
           pendingCharaMove = false;
@@ -1128,7 +1210,6 @@
             };
           });
 
-          // 直前の表示ステップ（say）を探して選択肢を紐づける
           let prevSay = null;
           for (let i = steps.length - 1; i >= 0; i--) {
             if (steps[i].type === "say") {
@@ -1152,7 +1233,6 @@
           continue;
         }
 
-        // 通常セリフ
         pendingUiPause = false;
         pendingCharaMove = false;
         steps.push({
@@ -1175,11 +1255,9 @@
     let currentTypingItems = [];
     let historyLog = [];
 
-    // 実行中のルート状態を保持する変数（分岐ルートごとに独立して変化する）
     let runtimeState = {
       bg: "",
-      charaKey: "",
-      charaPos: "none",
+      lastCharaKey: "",
       name: "",
       uiHidden: false
     };
@@ -1187,8 +1265,7 @@
     function resetRuntimeState() {
       runtimeState = {
         bg: "",
-        charaKey: "",
-        charaPos: "none",
+        lastCharaKey: "",
         name: "",
         uiHidden: false
       };
@@ -1278,8 +1355,8 @@
 
     function renderStep(index, skipTyping = false) {
       let guard = 0;
+      const charaBatch = [];
 
-      // 画面停止を伴わない設定変更コマンド（@bg / @chara / # / @ui / ->）を順番に実行
       while (GAME_STEPS[index]) {
         const s = GAME_STEPS[index];
 
@@ -1307,14 +1384,7 @@
         }
 
         if (s.type === "cmd_chara") {
-          const parsed = parseCharaDirective(s.arg, runtimeState.charaKey);
-          runtimeState.charaKey = parsed.key;
-          runtimeState.charaPos = parsed.to;
-          updateCharacterObject(parsed, skipTyping);
-          if (isOffscreenPos(parsed.to) || parsed.to === "none") {
-            runtimeState.charaPos = "none";
-            if (parsed.to === "none") runtimeState.charaKey = "";
-          }
+          charaBatch.push(s);
           index++;
           currentIndex = index;
           continue;
@@ -1337,6 +1407,10 @@
         break;
       }
 
+      if (charaBatch.length > 0) {
+        runtimeState.lastCharaKey = applyCharacterBatch(charaBatch, runtimeState.lastCharaKey, skipTyping);
+      }
+
       const step = GAME_STEPS[index];
       if (!step || step.type === "title") {
         returnToTitle();
@@ -1347,10 +1421,8 @@
       clearInterval(typingTimer);
       isTyping = false;
 
-      // 現在のルートの背景を確実に反映
       applyBgToScreen(runtimeState.bg);
 
-      // クリック待機
       if (step.type === "pause") {
         telopLayer.classList.add("hidden");
         if (runtimeState.uiHidden) {
@@ -1361,7 +1433,6 @@
         return;
       }
 
-      // 章タイトル・中央テロップ
       if (step.type === "telop") {
         uiLayer.classList.add("hidden");
         telopText.textContent = step.text;
@@ -1378,7 +1449,6 @@
         return;
       }
 
-      // 通常セリフ
       telopLayer.classList.add("hidden");
 
       if (runtimeState.uiHidden) {
@@ -1487,19 +1557,29 @@
       }, 1800);
     }
 
-    // ロード時に保存された画面状態（背景・キャラ・名前・UI表示）を復元する
+    // セーブ・ロード用の現在表示キャラ一覧（位置・サイズ含む）を取得・復元
+    function serializeActiveCharas() {
+      const list = [];
+      for (const [key, obj] of activeCharas.entries()) {
+        list.push({ key, pos: obj.pos, size: obj.size });
+      }
+      return list;
+    }
+
     function restoreSavedState(saveData) {
       resetRuntimeState();
       if (saveData.runtimeState) {
         runtimeState = { ...runtimeState, ...saveData.runtimeState };
         applyBgToScreen(runtimeState.bg);
-        if (runtimeState.charaKey && isVisibleOnScreenPos(runtimeState.charaPos)) {
-          updateCharacterObject({
-            key: runtimeState.charaKey,
-            from: null,
-            to: runtimeState.charaPos,
-            explicitFrom: false
-          }, true);
+      }
+      if (Array.isArray(saveData.activeCharas)) {
+        for (const item of saveData.activeCharas) {
+          const src = resolveAsset("chara", item.key);
+          const size = item.size || "medium";
+          if (src && isVisibleOnScreenPos(item.pos)) {
+            const el = createCharaElement(src, item.pos, size, 1);
+            activeCharas.set(item.key, { el, src, pos: item.pos, size });
+          }
         }
       }
     }
@@ -1549,7 +1629,8 @@
       const saveData = {
         currentIndex,
         historyLog,
-        runtimeState: { ...runtimeState }
+        runtimeState: { ...runtimeState },
+        activeCharas: serializeActiveCharas()
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
       showToast("セーブしました");

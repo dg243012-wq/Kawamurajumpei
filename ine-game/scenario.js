@@ -62,6 +62,7 @@ const GAME_ASSETS = {
     "friend-kari": "./images/friend-kari.png",
     "teacher-kari": "./images/teacher-kari.png",
     "ine-1": "./images/ine-1.png",
+    "cafeteria-1": "./images/cafeteria-1.png",
   },
   ui: {
     titleLogo: "",
@@ -237,6 +238,7 @@ const SCRIPT_TEXT = `
 よ、よろしく‥
 
 @chara ine-1 中心 -> 無
+@bg cafeteria-1
 #
 １２：３０頃
 

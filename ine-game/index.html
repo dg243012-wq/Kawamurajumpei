@@ -47,13 +47,15 @@
       justify-content: space-between;
       align-items: center;
       padding: calc(var(--h) * 0.14) calc(var(--w) * 0.05) calc(var(--h) * 0.12);
-      background-color: #87ceeb;
+      background-color: #000000; /* ← #87ceeb から変更 */
       cursor: default;
+      overflow: hidden;          /* ← はみ出し防止を追加 */
     }
 
     #title-bg {
       position: absolute;
       inset: 0;
+      display: block;            /* ← インライン要素の隙間防止を追加 */
       width: 100%;
       height: 100%;
       object-fit: cover;

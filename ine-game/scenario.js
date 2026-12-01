@@ -252,6 +252,9 @@ const SCRIPT_TEXT = `
 
 にしてもすごいな、囲まれすぎて葉の先端しか見えねぇ
 
+@chara friend-kari 中心 -> 左画面外
+@chara ine-1 右画面外 -> 中心
+@chara ine-1 小
 #
 食堂の真ん中を覗くと、四方八方から質問攻めになっている稲さんの姿が見えた
 
@@ -264,8 +267,6 @@ const SCRIPT_TEXT = `
 # 稲
 きゃぁぁぁ！！
 
-@chara friend-kari 中心 -> 左画面外
-@chara ine-1 右画面外 -> 右
 # 農 林雄
 っ！？なんだ！？
 

@@ -236,8 +236,9 @@ const SCRIPT_TEXT = `
 # 農 林雄
 よ、よろしく‥
 
-## １２：３０
 @chara ine-1 中心 -> 無
+#
+１２：３０頃
 
 @chara friend-kari 無 -> 中心
 # 水 産雄
@@ -263,6 +264,8 @@ const SCRIPT_TEXT = `
 # 稲
 きゃぁぁぁ！！
 
+@chara friend-kari 中心 -> 左画面外
+@chara ine-1 右画面外 -> 右
 # 農 林雄
 っ！？なんだ！？
 

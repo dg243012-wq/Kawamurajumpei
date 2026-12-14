@@ -275,7 +275,7 @@ const SCRIPT_TEXT = `
 
 @chara ine-1 極小 -> 中
 @chara ine-1 下 -> 上
-@chara snail-1 中心 極小 上
+@chara snail-1 中心 極小 微上
 #
 稲さんの足元を見るとそこには大量のスクミリンゴガイが！！
 

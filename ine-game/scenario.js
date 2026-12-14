@@ -57,12 +57,12 @@ const GAME_ASSETS = {
     "town-1": "./images/town-1.png",
     "school-gate-1": "./images/school-gate-1.png",
     "classroom-front-1": "./images/classroom-front-1.png",
+    "cafeteria-1": "./images/cafeteria-1.png",
   },
   chara: {
     "friend-kari": "./images/friend-kari.png",
     "teacher-kari": "./images/teacher-kari.png",
     "ine-1": "./images/ine-1.png",
-    "cafeteria-1": "./images/cafeteria-1.png",
   },
   ui: {
     titleLogo: "",

@@ -1805,15 +1805,17 @@
         const div = document.createElement("div");
         div.className = "log-item";
 
-        const nameEl = document.createElement("div");
-        nameEl.className = "log-name";
-        nameEl.textContent = item.name || "（地の文）";
+        if (item.name) {
+          const nameEl = document.createElement("div");
+          nameEl.className = "log-name";
+          nameEl.textContent = item.name;
+          div.appendChild(nameEl);
+        }
 
         const textEl = document.createElement("div");
         textEl.className = "log-text";
         buildRichTextNodes(textEl, item.text);
 
-        div.appendChild(nameEl);
         div.appendChild(textEl);
         logList.appendChild(div);
       }

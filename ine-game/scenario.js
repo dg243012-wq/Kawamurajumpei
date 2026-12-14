@@ -257,7 +257,7 @@ const SCRIPT_TEXT = `
 
 @chara friend-kari 中心 -> 左画面外
 @chara ine-1 右画面外 -> 中心
-@chara ine-1 小
+@chara ine-1 極小
 #
 食堂の真ん中を覗くと、四方八方から質問攻めになっている稲さんの姿が見えた
 
@@ -273,8 +273,8 @@ const SCRIPT_TEXT = `
 # 農 林雄
 っ！？なんだ！？
 
-@chara ine-1 小 -> 大
-@chara snail-1 中心 小
+@chara ine-1 極小 -> 中
+@chara snail-1 中心 極小
 #
 稲さんの足元を見るとそこには大量のスクミリンゴガイが！！
 

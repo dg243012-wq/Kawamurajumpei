@@ -238,10 +238,10 @@ const SCRIPT_TEXT = `
 よ、よろしく‥
 
 @chara ine-1 中心 -> 無
-@bg cafeteria-1
 #
 １２：３０頃
 
+@bg cafeteria-1
 @chara friend-kari 無 -> 中心
 # 水 産雄
 くそっ、なんでお前の隣なんだよ‥！

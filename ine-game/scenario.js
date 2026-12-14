@@ -324,6 +324,7 @@ const SCRIPT_TEXT = `
 @gameover 稲に塩分の多い水は毒となります。
 
 *route-2_2
+@point +5
 #
 たまたま持っていた殺貝剤を稲さんに向かって噴霧する！
 

@@ -320,9 +320,6 @@ const SCRIPT_TEXT = `
 
 @bg off
 @chara 無
-#
-　
-
 ## GAME OVER
 @gameover 稲に塩分の多い水は毒となります。
 
@@ -354,17 +351,14 @@ const SCRIPT_TEXT = `
 
 #
 稲さんの手を取る
-
-# 稲
-あなた、優しいのね‥‥ふふ‥
 -> *route-2_end
 
 *route-2_end
+# 稲
+あなた、優しいのね‥‥ふふ‥
+
 @bg off
 @chara 無
-#
-　
-
 ## 第二章 分げつ期
 
 @bg classroom-front-1

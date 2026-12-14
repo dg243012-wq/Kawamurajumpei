@@ -318,6 +318,8 @@ const SCRIPT_TEXT = `
 # 農 林雄
 稲さぁぁぁん！！
 
+@bg off
+@chara 無
 ## GAME OVER
 -> *route-2_end
 
@@ -338,6 +340,7 @@ const SCRIPT_TEXT = `
 # 農 林雄
 良かった‥被害を最小限に抑えられた‥
 
+@chara ine-1 上 -> 下
 稲さん、大丈夫でしたか！？
 
 # 稲

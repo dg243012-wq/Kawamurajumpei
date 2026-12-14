@@ -134,6 +134,48 @@
       color: #ffffff;
     }
 
+    /* ==================== GAME OVER 画面 ==================== */
+    #gameover-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 45;
+      background-color: rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: calc(var(--h) * 0.045);
+      padding: 0 8%;
+      cursor: pointer;
+    }
+
+    #gameover-title {
+      font-size: calc(var(--w) * 0.068);
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: 0.14em;
+      text-align: center;
+      paint-order: stroke fill;
+      -webkit-text-stroke: calc(var(--w) * 0.008) #000000;
+    }
+
+    #gameover-sub {
+      font-size: calc(var(--w) * 0.024);
+      font-weight: 900;
+      color: #ffffff;
+      text-align: center;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+    #gameover-hint {
+      margin-top: calc(var(--h) * 0.03);
+      font-size: calc(var(--w) * 0.019);
+      font-weight: 900;
+      color: #cccccc;
+      letter-spacing: 0.08em;
+    }
+
     /* ==================== ゲーム画面 ==================== */
     /* 背景画像 */
     #bg-image {
@@ -508,6 +550,13 @@
       </div>
     </div>
 
+    <!-- ==================== GAME OVER 画面 ==================== -->
+    <div id="gameover-screen" class="hidden">
+      <div id="gameover-title">GAME OVER</div>
+      <div id="gameover-sub" class="hidden"></div>
+      <div id="gameover-hint">クリックでタイトルへ戻る</div>
+    </div>
+
     <!-- ==================== ゲーム画面 ==================== -->
     <img id="bg-image" src="" alt="">
 
@@ -587,6 +636,9 @@
     const titleTextBox = document.getElementById("title-text-box");
     const titleText = document.getElementById("title-text");
     const titleLogoImg = document.getElementById("title-logo-img");
+
+    const gameoverScreen = document.getElementById("gameover-screen");
+    const gameoverSub = document.getElementById("gameover-sub");
 
     const bgImage = document.getElementById("bg-image");
     const charaLayer = document.getElementById("chara-layer");
@@ -1195,6 +1247,13 @@
           continue;
         }
 
+        if (line === "@gameover" || line.startsWith("@gameover ")) {
+          flushPendingPauseIfNeeded();
+          const subText = line.slice(9).trim();
+          steps.push({ type: "gameover", text: subText });
+          continue;
+        }
+
         if (line.startsWith("->")) {
           flushPendingPauseIfNeeded();
           const target = line.slice(2).trim().replace(/^\*/, "");
@@ -1329,6 +1388,9 @@
       charaName.textContent = "";
       nameBox.classList.add("hidden");
       uiLayer.classList.remove("hidden");
+      gameoverScreen.classList.add("hidden");
+      gameoverSub.textContent = "";
+      gameoverSub.classList.add("hidden");
     }
 
     function applyBgToScreen(bgKey) {
@@ -1359,6 +1421,26 @@
       closeGlossary();
       currentIndex = 0;
       titleScreen.classList.remove("hidden");
+    }
+
+    function showGameOver(subText = "") {
+      clearInterval(typingTimer);
+      isTyping = false;
+      hideChoices();
+      clearAllCharaObjects();
+      telopLayer.classList.add("hidden");
+      uiLayer.classList.add("hidden");
+      logModal.classList.add("hidden");
+      closeGlossary();
+
+      if (subText) {
+        gameoverSub.textContent = subText;
+        gameoverSub.classList.remove("hidden");
+      } else {
+        gameoverSub.textContent = "";
+        gameoverSub.classList.add("hidden");
+      }
+      gameoverScreen.classList.remove("hidden");
     }
 
     function renderChoices(choices) {
@@ -1471,6 +1553,13 @@
         return;
       }
 
+      if (step.type === "gameover") {
+        applyBgToScreen(runtimeState.bg);
+        showGameOver(step.text);
+        return;
+      }
+
+      gameoverScreen.classList.add("hidden");
       hideChoices();
       clearInterval(typingTimer);
       isTyping = false;
@@ -1577,6 +1666,10 @@
       if (!glossaryModal.classList.contains("hidden")) return;
       if (!titleScreen.classList.contains("hidden")) return;
       if (!logModal.classList.contains("hidden")) return;
+      if (!gameoverScreen.classList.contains("hidden")) {
+        returnToTitle();
+        return;
+      }
       if (isChoosing) return;
 
       const step = GAME_STEPS[currentIndex];

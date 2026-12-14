@@ -158,13 +158,13 @@
     /* 動的に生成されるキャラクターオブジェクト（中心基準で拡大縮小） */
     .chara-obj {
       position: absolute;
-      bottom: 0;
+      bottom: 0%;
       height: 88%;
       width: auto;
       max-width: none;
       object-fit: contain;
       transform-origin: center center;
-      will-change: left, transform, opacity;
+      will-change: left, bottom, transform, opacity;
     }
 
     /* 章タイトル・中央テロップ（## 用） */
@@ -570,7 +570,7 @@
   <script src="./scenario.js"></script>
 
   <script>
-    const SAVE_KEY = "novel_game_save_v11";
+    const SAVE_KEY = "novel_game_save_v12";
     const TEXT_SPEED_MS = 30;
     const SLIDE_DURATION_MS = 500;
     const FADE_DURATION_MS = 280;
@@ -621,7 +621,7 @@
       return key;
     }
 
-    // ==================== キャラクター位置・サイズ・複数オブジェクト同時管理 ====================
+    // ==================== キャラクター位置（横・縦）・サイズ・複数オブジェクト同時管理 ====================
     function normalizePos(raw) {
       if (!raw) return null;
       const s = raw.trim();
@@ -631,6 +631,14 @@
       if (s === "右画面外" || s === "out_right") return "out_right";
       if (s === "左画面外" || s === "out_left") return "out_left";
       if (s === "無" || s === "none" || s === "off" || s === "hide") return "none";
+      return null;
+    }
+
+    function normalizeVPos(raw) {
+      if (!raw) return null;
+      const s = raw.trim();
+      if (s === "上" || s === "top" || s === "up") return "top";
+      if (s === "下" || s === "bottom" || s === "down") return "bottom";
       return null;
     }
 
@@ -658,6 +666,10 @@
       }
     }
 
+    function getVPosBottom(vpos) {
+      return vpos === "top" ? "50%" : "0%";
+    }
+
     function isOffscreenPos(pos) {
       return pos === "out_left" || pos === "out_right";
     }
@@ -666,34 +678,41 @@
       return pos === "center" || pos === "left" || pos === "right";
     }
 
-    function getPosAndSizeStyle(pos, size = "medium") {
+    function getTransformStyle(pos, size = "medium", vpos = "bottom") {
       const scale = getSizeScale(size);
       const scaleStr = `scale(${scale})`;
+      const bottom = getVPosBottom(vpos);
       switch (pos) {
         case "out_left":
-          return { left: "0%", transform: `translateX(-100%) ${scaleStr}` };
+          return { left: "0%", bottom, transform: `translateX(-100%) ${scaleStr}` };
         case "left":
-          return { left: "25%", transform: `translateX(-50%) ${scaleStr}` };
+          return { left: "25%", bottom, transform: `translateX(-50%) ${scaleStr}` };
         case "center":
-          return { left: "50%", transform: `translateX(-50%) ${scaleStr}` };
+          return { left: "50%", bottom, transform: `translateX(-50%) ${scaleStr}` };
         case "right":
-          return { left: "75%", transform: `translateX(-50%) ${scaleStr}` };
+          return { left: "75%", bottom, transform: `translateX(-50%) ${scaleStr}` };
         case "out_right":
-          return { left: "100%", transform: `translateX(0%) ${scaleStr}` };
+          return { left: "100%", bottom, transform: `translateX(0%) ${scaleStr}` };
         default:
-          return { left: "50%", transform: `translateX(-50%) ${scaleStr}` };
+          return { left: "50%", bottom, transform: `translateX(-50%) ${scaleStr}` };
       }
     }
 
     function parseSideTokens(tokens, allowKey) {
       let key = null;
       let pos = null;
+      let vpos = null;
       let size = null;
 
       for (const tok of tokens) {
         const p = normalizePos(tok);
         if (p) {
           pos = p;
+          continue;
+        }
+        const vp = normalizeVPos(tok);
+        if (vp) {
+          vpos = vp;
           continue;
         }
         const sz = normalizeSize(tok);
@@ -705,7 +724,7 @@
           key = tok;
         }
       }
-      return { key, pos, size };
+      return { key, pos, vpos, size };
     }
 
     function parseCharaDirective(argStr, fallbackKey) {
@@ -717,6 +736,9 @@
           fromPos: null,
           toPos: "none",
           explicitFromPos: false,
+          fromVPos: null,
+          toVPos: null,
+          explicitFromVPos: false,
           fromSize: null,
           toSize: null,
           explicitFromSize: false
@@ -734,6 +756,8 @@
         const key = leftParsed.key || fallbackKey;
         const fromPos = leftParsed.pos;
         const toPos = rightParsed.pos;
+        const fromVPos = leftParsed.vpos;
+        const toVPos = rightParsed.vpos;
         const fromSize = leftParsed.size;
         const toSize = rightParsed.size;
 
@@ -743,6 +767,9 @@
           fromPos,
           toPos,
           explicitFromPos: Boolean(fromPos),
+          fromVPos,
+          toVPos,
+          explicitFromVPos: Boolean(fromVPos),
           fromSize,
           toSize,
           explicitFromSize: Boolean(fromSize)
@@ -751,7 +778,7 @@
 
       const tokens = trimmed.split(/\s+/).filter(Boolean);
       const parsed = parseSideTokens(tokens, true);
-      const isClearAll = !parsed.key && parsed.pos === "none" && !parsed.size;
+      const isClearAll = !parsed.key && parsed.pos === "none" && !parsed.vpos && !parsed.size;
 
       return {
         clearAll: isClearAll,
@@ -759,6 +786,9 @@
         fromPos: null,
         toPos: parsed.pos,
         explicitFromPos: false,
+        fromVPos: null,
+        toVPos: parsed.vpos,
+        explicitFromVPos: false,
         fromSize: null,
         toSize: parsed.size,
         explicitFromSize: false
@@ -781,35 +811,38 @@
       dyingElements.clear();
     }
 
-    function createCharaElement(src, pos, size = "medium", opacity = 1) {
+    function createCharaElement(src, pos, size = "medium", vpos = "bottom", opacity = 1) {
       const img = document.createElement("img");
       img.src = src;
       img.alt = "";
       img.className = "chara-obj";
-      const st = getPosAndSizeStyle(pos, size);
+      const st = getTransformStyle(pos, size, vpos);
       img.style.transition = "none";
       img.style.left = st.left;
+      img.style.bottom = st.bottom;
       img.style.transform = st.transform;
       img.style.opacity = String(opacity);
       charaLayer.appendChild(img);
       return img;
     }
 
-    function animateCharaExit(el, toPos, explicitFromPos, currentPos, currentSize) {
+    function animateCharaExit(el, toPos, explicitFromPos, currentPos, currentSize, currentVPos) {
       dyingElements.add(el);
 
       if (explicitFromPos && isVisibleOnScreenPos(explicitFromPos) && currentPos !== explicitFromPos) {
-        const st = getPosAndSizeStyle(explicitFromPos, currentSize);
+        const st = getTransformStyle(explicitFromPos, currentSize, currentVPos);
         el.style.transition = "none";
         el.style.left = st.left;
+        el.style.bottom = st.bottom;
         el.style.transform = st.transform;
         void el.offsetWidth;
       }
 
       if (isOffscreenPos(toPos)) {
-        const endSt = getPosAndSizeStyle(toPos, currentSize);
-        el.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
+        const endSt = getTransformStyle(toPos, currentSize, currentVPos);
+        el.style.transition = `left ${SLIDE_DURATION_MS}ms ease, bottom ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
         el.style.left = endSt.left;
+        el.style.bottom = endSt.bottom;
         el.style.transform = endSt.transform;
 
         let removed = false;
@@ -848,6 +881,7 @@
           const src = resolveAsset("chara", key);
           const existing = activeCharas.get(key);
           const toPos = p.toPos || (existing ? existing.pos : (src ? "center" : "none"));
+          const toVPos = p.toVPos || (existing ? existing.vpos : "bottom");
           const toSize = p.toSize || (existing ? existing.size : "medium");
 
           if (!src || !isVisibleOnScreenPos(toPos)) {
@@ -858,17 +892,19 @@
           } else {
             if (existing) {
               existing.el.src = src;
-              const st = getPosAndSizeStyle(toPos, toSize);
+              const st = getTransformStyle(toPos, toSize, toVPos);
               existing.el.style.transition = "none";
               existing.el.style.left = st.left;
+              existing.el.style.bottom = st.bottom;
               existing.el.style.transform = st.transform;
               existing.el.style.opacity = "1";
               existing.src = src;
               existing.pos = toPos;
+              existing.vpos = toVPos;
               existing.size = toSize;
             } else {
-              const el = createCharaElement(src, toPos, toSize, 1);
-              activeCharas.set(key, { el, src, pos: toPos, size: toSize });
+              const el = createCharaElement(src, toPos, toSize, toVPos, 1);
+              activeCharas.set(key, { el, src, pos: toPos, vpos: toVPos, size: toSize });
             }
           }
         }
@@ -880,7 +916,7 @@
       for (const p of parsedList) {
         if (p.clearAll) {
           for (const [k, obj] of activeCharas.entries()) {
-            animations.push(() => animateCharaExit(obj.el, "none", null, obj.pos, obj.size));
+            animations.push(() => animateCharaExit(obj.el, "none", null, obj.pos, obj.size, obj.vpos));
           }
           activeCharas.clear();
           continue;
@@ -895,6 +931,10 @@
         const fromPos = explicitFromPos || (existing ? existing.pos : "none");
         const toPos = p.toPos || (existing ? existing.pos : (src ? "center" : "none"));
 
+        const explicitFromVPos = p.explicitFromVPos ? p.fromVPos : null;
+        const startVPos = explicitFromVPos || (existing ? existing.vpos : (p.toVPos || "bottom"));
+        const endVPos = p.toVPos || explicitFromVPos || (existing ? existing.vpos : "bottom");
+
         const explicitFromSize = p.explicitFromSize ? p.fromSize : null;
         const startSize = explicitFromSize || (existing ? existing.size : (p.toSize || "medium"));
         const endSize = p.toSize || explicitFromSize || (existing ? existing.size : "medium");
@@ -902,7 +942,7 @@
         if (toPos === "none") {
           if (existing) {
             activeCharas.delete(key);
-            animations.push(() => animateCharaExit(existing.el, "none", explicitFromPos, existing.pos, startSize));
+            animations.push(() => animateCharaExit(existing.el, "none", explicitFromPos, existing.pos, startSize, startVPos));
           }
           continue;
         }
@@ -921,16 +961,17 @@
             activeCharas.delete(key);
           }
 
-          const newEl = createCharaElement(src, fromPos, startSize, 1);
+          const newEl = createCharaElement(src, fromPos, startSize, startVPos, 1);
 
           if (isOffscreenPos(toPos)) {
-            animations.push(() => animateCharaExit(newEl, toPos, null, fromPos, endSize));
+            animations.push(() => animateCharaExit(newEl, toPos, null, fromPos, endSize, endVPos));
           } else {
-            activeCharas.set(key, { el: newEl, src, pos: toPos, size: endSize });
-            const endSt = getPosAndSizeStyle(toPos, endSize);
+            activeCharas.set(key, { el: newEl, src, pos: toPos, vpos: endVPos, size: endSize });
+            const endSt = getTransformStyle(toPos, endSize, endVPos);
             animations.push(() => {
-              newEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
+              newEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, bottom ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
               newEl.style.left = endSt.left;
+              newEl.style.bottom = endSt.bottom;
               newEl.style.transform = endSt.transform;
             });
           }
@@ -947,12 +988,13 @@
             continue;
           }
 
-          const newEl = createCharaElement(src, toPos, startSize, 0);
-          activeCharas.set(key, { el: newEl, src, pos: toPos, size: endSize });
-          const endSt = getPosAndSizeStyle(toPos, endSize);
+          const newEl = createCharaElement(src, toPos, startSize, startVPos, 0);
+          activeCharas.set(key, { el: newEl, src, pos: toPos, vpos: endVPos, size: endSize });
+          const endSt = getTransformStyle(toPos, endSize, endVPos);
           animations.push(() => {
-            newEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease, opacity ${FADE_DURATION_MS}ms ease`;
+            newEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, bottom ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease, opacity ${FADE_DURATION_MS}ms ease`;
             newEl.style.left = endSt.left;
+            newEl.style.bottom = endSt.bottom;
             newEl.style.transform = endSt.transform;
             newEl.style.opacity = "1";
           });
@@ -961,35 +1003,39 @@
 
         let targetEl = existing ? existing.el : null;
         const prevPos = existing ? existing.pos : fromPos;
+        const prevVPos = existing ? existing.vpos : startVPos;
         const prevSize = existing ? existing.size : startSize;
 
         if (!targetEl) {
-          targetEl = createCharaElement(src, fromPos, startSize, 1);
+          targetEl = createCharaElement(src, fromPos, startSize, startVPos, 1);
         } else {
           if (existing.src !== src) {
             targetEl.src = src;
           }
           const needResetPos = explicitFromPos && prevPos !== explicitFromPos;
+          const needResetVPos = explicitFromVPos && prevVPos !== explicitFromVPos;
           const needResetSize = explicitFromSize && prevSize !== explicitFromSize;
-          if (needResetPos || needResetSize) {
-            const startSt = getPosAndSizeStyle(fromPos, startSize);
+          if (needResetPos || needResetVPos || needResetSize) {
+            const startSt = getTransformStyle(fromPos, startSize, startVPos);
             targetEl.style.transition = "none";
             targetEl.style.left = startSt.left;
+            targetEl.style.bottom = startSt.bottom;
             targetEl.style.transform = startSt.transform;
           }
         }
 
         if (isOffscreenPos(toPos)) {
           activeCharas.delete(key);
-          animations.push(() => animateCharaExit(targetEl, toPos, null, fromPos, endSize));
+          animations.push(() => animateCharaExit(targetEl, toPos, null, fromPos, endSize, endVPos));
           continue;
         }
 
-        activeCharas.set(key, { el: targetEl, src, pos: toPos, size: endSize });
-        const endSt = getPosAndSizeStyle(toPos, endSize);
+        activeCharas.set(key, { el: targetEl, src, pos: toPos, vpos: endVPos, size: endSize });
+        const endSt = getTransformStyle(toPos, endSize, endVPos);
         animations.push(() => {
-          targetEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease, opacity ${FADE_DURATION_MS}ms ease`;
+          targetEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, bottom ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease, opacity ${FADE_DURATION_MS}ms ease`;
           targetEl.style.left = endSt.left;
+          targetEl.style.bottom = endSt.bottom;
           targetEl.style.transform = endSt.transform;
           targetEl.style.opacity = "1";
         });
@@ -1559,7 +1605,7 @@
     function serializeActiveCharas() {
       const list = [];
       for (const [key, obj] of activeCharas.entries()) {
-        list.push({ key, pos: obj.pos, size: obj.size });
+        list.push({ key, pos: obj.pos, vpos: obj.vpos, size: obj.size });
       }
       return list;
     }
@@ -1573,10 +1619,11 @@
       if (Array.isArray(saveData.activeCharas)) {
         for (const item of saveData.activeCharas) {
           const src = resolveAsset("chara", item.key);
+          const vpos = item.vpos || "bottom";
           const size = item.size || "medium";
           if (src && isVisibleOnScreenPos(item.pos)) {
-            const el = createCharaElement(src, item.pos, size, 1);
-            activeCharas.set(item.key, { el, src, pos: item.pos, size });
+            const el = createCharaElement(src, item.pos, size, vpos, 1);
+            activeCharas.set(item.key, { el, src, pos: item.pos, vpos, size });
           }
         }
       }

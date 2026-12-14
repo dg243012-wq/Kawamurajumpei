@@ -1384,6 +1384,7 @@
       };
       bgImage.src = "";
       bgImage.style.display = "none";
+      charaLayer.classList.remove("hidden");
       clearAllCharaObjects();
       charaName.textContent = "";
       nameBox.classList.add("hidden");
@@ -1399,6 +1400,7 @@
         bgImage.src = bgSrc;
         bgImage.style.display = "block";
       } else {
+        bgImage.src = "";
         bgImage.style.display = "none";
       }
     }
@@ -1543,14 +1545,45 @@
         break;
       }
 
-      if (charaBatch.length > 0) {
-        runtimeState.lastCharaKey = applyCharacterBatch(charaBatch, runtimeState.lastCharaKey, skipTyping);
-      }
-
       const step = GAME_STEPS[index];
       if (!step || step.type === "title") {
         returnToTitle();
         return;
+      }
+
+      // ##（テロップ）表示時はフェードアウト中の残像も含め、背景とキャラを完全に消去・非表示にする
+      if (step.type === "telop") {
+        if (charaBatch.length > 0) {
+          runtimeState.lastCharaKey = applyCharacterBatch(charaBatch, runtimeState.lastCharaKey, true);
+        }
+        clearAllCharaObjects();
+        charaLayer.classList.add("hidden");
+        bgImage.style.display = "none";
+
+        gameoverScreen.classList.add("hidden");
+        hideChoices();
+        clearInterval(typingTimer);
+        isTyping = false;
+        uiLayer.classList.add("hidden");
+        telopText.textContent = step.text;
+        telopLayer.classList.remove("hidden");
+
+        const lastLog = historyLog[historyLog.length - 1];
+        if (step.text && (!lastLog || lastLog.index !== index)) {
+          historyLog.push({
+            index: index,
+            name: "【章】",
+            text: step.text
+          });
+        }
+        return;
+      }
+
+      // 通常画面に戻るときはレイヤー表示を復帰
+      charaLayer.classList.remove("hidden");
+
+      if (charaBatch.length > 0) {
+        runtimeState.lastCharaKey = applyCharacterBatch(charaBatch, runtimeState.lastCharaKey, skipTyping);
       }
 
       if (step.type === "gameover") {
@@ -1572,22 +1605,6 @@
           uiLayer.classList.add("hidden");
         } else {
           uiLayer.classList.remove("hidden");
-        }
-        return;
-      }
-
-      if (step.type === "telop") {
-        uiLayer.classList.add("hidden");
-        telopText.textContent = step.text;
-        telopLayer.classList.remove("hidden");
-
-        const lastLog = historyLog[historyLog.length - 1];
-        if (step.text && (!lastLog || lastLog.index !== index)) {
-          historyLog.push({
-            index: index,
-            name: "【章】",
-            text: step.text
-          });
         }
         return;
       }

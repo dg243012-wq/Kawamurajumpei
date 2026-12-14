@@ -63,6 +63,7 @@ const GAME_ASSETS = {
     "friend-kari": "./images/friend-kari.png",
     "teacher-kari": "./images/teacher-kari.png",
     "ine-1": "./images/ine-1.png",
+    "snail-1": "./images/snail-1.png",
   },
   ui: {
     titleLogo: "",
@@ -272,6 +273,8 @@ const SCRIPT_TEXT = `
 # 農 林雄
 っ！？なんだ！？
 
+@chara ine-1 小 -> 大
+@chara snail-1 中心 小
 #
 稲さんの足元を見るとそこには大量のスクミリンゴガイが！！
 

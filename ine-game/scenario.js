@@ -321,7 +321,7 @@ const SCRIPT_TEXT = `
 @bg off
 @chara 無
 ## GAME OVER
--> *route-2_end
+@gameover 稲に塩分の多い水は毒となります。
 
 *route-2_2
 #

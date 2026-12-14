@@ -158,7 +158,7 @@
     /* 動的に生成されるキャラクターオブジェクト（中心基準で拡大縮小） */
     .chara-obj {
       position: absolute;
-      bottom: 0%;
+      bottom: 0;
       height: 88%;
       width: auto;
       max-width: none;
@@ -621,7 +621,7 @@
       return key;
     }
 
-    // ==================== キャラクター位置（横・縦）・サイズ・複数オブジェクト同時管理 ====================
+    // ==================== キャラクター位置・縦位置・サイズ・複数オブジェクト同時管理 ====================
     function normalizePos(raw) {
       if (!raw) return null;
       const s = raw.trim();
@@ -666,8 +666,8 @@
       }
     }
 
-    function getVPosBottom(vpos) {
-      return vpos === "top" ? "50%" : "0%";
+    function getBottomStyle(vpos) {
+      return vpos === "top" ? "25%" : "0%";
     }
 
     function isOffscreenPos(pos) {
@@ -678,10 +678,10 @@
       return pos === "center" || pos === "left" || pos === "right";
     }
 
-    function getTransformStyle(pos, size = "medium", vpos = "bottom") {
+    function getPosAndSizeStyle(pos, size = "medium", vpos = "bottom") {
       const scale = getSizeScale(size);
       const scaleStr = `scale(${scale})`;
-      const bottom = getVPosBottom(vpos);
+      const bottom = getBottomStyle(vpos);
       switch (pos) {
         case "out_left":
           return { left: "0%", bottom, transform: `translateX(-100%) ${scaleStr}` };
@@ -816,7 +816,7 @@
       img.src = src;
       img.alt = "";
       img.className = "chara-obj";
-      const st = getTransformStyle(pos, size, vpos);
+      const st = getPosAndSizeStyle(pos, size, vpos);
       img.style.transition = "none";
       img.style.left = st.left;
       img.style.bottom = st.bottom;
@@ -830,7 +830,7 @@
       dyingElements.add(el);
 
       if (explicitFromPos && isVisibleOnScreenPos(explicitFromPos) && currentPos !== explicitFromPos) {
-        const st = getTransformStyle(explicitFromPos, currentSize, currentVPos);
+        const st = getPosAndSizeStyle(explicitFromPos, currentSize, currentVPos);
         el.style.transition = "none";
         el.style.left = st.left;
         el.style.bottom = st.bottom;
@@ -839,7 +839,7 @@
       }
 
       if (isOffscreenPos(toPos)) {
-        const endSt = getTransformStyle(toPos, currentSize, currentVPos);
+        const endSt = getPosAndSizeStyle(toPos, currentSize, currentVPos);
         el.style.transition = `left ${SLIDE_DURATION_MS}ms ease, bottom ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
         el.style.left = endSt.left;
         el.style.bottom = endSt.bottom;
@@ -892,7 +892,7 @@
           } else {
             if (existing) {
               existing.el.src = src;
-              const st = getTransformStyle(toPos, toSize, toVPos);
+              const st = getPosAndSizeStyle(toPos, toSize, toVPos);
               existing.el.style.transition = "none";
               existing.el.style.left = st.left;
               existing.el.style.bottom = st.bottom;
@@ -967,7 +967,7 @@
             animations.push(() => animateCharaExit(newEl, toPos, null, fromPos, endSize, endVPos));
           } else {
             activeCharas.set(key, { el: newEl, src, pos: toPos, vpos: endVPos, size: endSize });
-            const endSt = getTransformStyle(toPos, endSize, endVPos);
+            const endSt = getPosAndSizeStyle(toPos, endSize, endVPos);
             animations.push(() => {
               newEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, bottom ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease`;
               newEl.style.left = endSt.left;
@@ -990,7 +990,7 @@
 
           const newEl = createCharaElement(src, toPos, startSize, startVPos, 0);
           activeCharas.set(key, { el: newEl, src, pos: toPos, vpos: endVPos, size: endSize });
-          const endSt = getTransformStyle(toPos, endSize, endVPos);
+          const endSt = getPosAndSizeStyle(toPos, endSize, endVPos);
           animations.push(() => {
             newEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, bottom ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease, opacity ${FADE_DURATION_MS}ms ease`;
             newEl.style.left = endSt.left;
@@ -1016,7 +1016,7 @@
           const needResetVPos = explicitFromVPos && prevVPos !== explicitFromVPos;
           const needResetSize = explicitFromSize && prevSize !== explicitFromSize;
           if (needResetPos || needResetVPos || needResetSize) {
-            const startSt = getTransformStyle(fromPos, startSize, startVPos);
+            const startSt = getPosAndSizeStyle(fromPos, startSize, startVPos);
             targetEl.style.transition = "none";
             targetEl.style.left = startSt.left;
             targetEl.style.bottom = startSt.bottom;
@@ -1031,7 +1031,7 @@
         }
 
         activeCharas.set(key, { el: targetEl, src, pos: toPos, vpos: endVPos, size: endSize });
-        const endSt = getTransformStyle(toPos, endSize, endVPos);
+        const endSt = getPosAndSizeStyle(toPos, endSize, endVPos);
         animations.push(() => {
           targetEl.style.transition = `left ${SLIDE_DURATION_MS}ms ease, bottom ${SLIDE_DURATION_MS}ms ease, transform ${SLIDE_DURATION_MS}ms ease, opacity ${FADE_DURATION_MS}ms ease`;
           targetEl.style.left = endSt.left;

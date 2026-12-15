@@ -62,6 +62,7 @@ const GAME_ASSETS = {
     "rooftop-1": "./images/rooftop-1.jpeg",
     "yard-1": "./images/yard-1.png",
     "classroom-front-2": "./images/classroom-front-2.png",
+    "yard-2": "./images/yard-2.jpeg",
   },
   chara: {
     "friend-kari": "./images/friend-kari.png",
@@ -72,6 +73,7 @@ const GAME_ASSETS = {
     "nutria-1": "./images/nutria-1.png",
     "cage-1": "./images/cage-1.png",
     "net-1": "./images/net-1.png",
+    "ricecooker-1": "./images/ricecooker-1.png",
   },
   ui: {
     titleLogo: "",
@@ -619,7 +621,7 @@ const SCRIPT_TEXT = `
 # 水 産雄
 ゼェ、ゼェ、疲れた…
 
-@bg yard-1
+@bg yard-2
 @chara ine-1 無
 #
 一方その頃
@@ -762,6 +764,7 @@ const SCRIPT_TEXT = `
 #
 彼女に連れられ、誰もいない空き教室についた。
 
+@chara ricecooker-1 左 小
 そこには大量の稲を精米するための器具が置いてあり、稲さんの表情もどこか神妙な顔つきをしていた。
 
 # 農 林雄
@@ -827,6 +830,7 @@ const SCRIPT_TEXT = `
 
 横に置いてあった炊飯器を使い、彼女から採れたご飯を炊いた
 
+@chara ricecooker-1 無
 できたご飯は片手に乗るぐらいの量しかなかった
 
 @bg off

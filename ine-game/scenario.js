@@ -60,6 +60,8 @@ const GAME_ASSETS = {
     "cafeteria-1": "./images/cafeteria-1.png",
     "corridor-1": "./images/corridor-1.jpeg",
     "rooftop-1": "./images/rooftop-1.jpeg",
+    "yard-1": "./images/yard-1.png",
+    "classroom-front-2": "./images/classroom-front-1.png",
   },
   chara: {
     "friend-kari": "./images/friend-kari.png",
@@ -68,6 +70,8 @@ const GAME_ASSETS = {
     "snail-1": "./images/snail-1.png",
     "nobie-1": "./images/nobie-1.png",
     "nutria-1": "./images/nutria-1.png",
+    "cage-1": "./images/cage-1.png",
+    "net-1": "./images/net-1.png",
   },
   ui: {
     titleLogo: "",

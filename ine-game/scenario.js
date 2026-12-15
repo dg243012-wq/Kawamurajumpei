@@ -61,8 +61,7 @@ const GAME_ASSETS = {
     "corridor-1": "./images/corridor-1.jpeg",
     "rooftop-1": "./images/rooftop-1.jpeg",
     "yard-1": "./images/yard-1.png",
-    "classroom-front-2": "./images/classroom-front-1.png",
-    "yard-2": "./images/yard-2.png",
+    "classroom-front-2": "./images/classroom-front-2.png",
   },
   chara: {
     "friend-kari": "./images/friend-kari.png",
@@ -73,7 +72,6 @@ const GAME_ASSETS = {
     "nutria-1": "./images/nutria-1.png",
     "cage-1": "./images/cage-1.png",
     "net-1": "./images/net-1.png",
-    "ricecooker-1": "./images/ricecooker-1.png",
   },
   ui: {
     titleLogo: "",
@@ -621,7 +619,7 @@ const SCRIPT_TEXT = `
 # 水 産雄
 ゼェ、ゼェ、疲れた…
 
-@bg yard-2
+@bg yard-1
 @chara ine-1 無
 #
 一方その頃
@@ -636,6 +634,7 @@ const SCRIPT_TEXT = `
 # 稲
 葉ちぎれそうなほどの轟音…この学校には恐竜でもいるのでしょうか…
 
+#
 なんとか稲を守ることができた農
 
 彼女の頭に見える穂を見て、自らの心が揺らぐのを感じた。
@@ -648,7 +647,7 @@ const SCRIPT_TEXT = `
 # 水 産雄
 了解！でりゃぁ！
 
-@chara net-1 無 -> 左
+@chara net-1 無 -> 左 小
 #
 水のとてつもない投網力から放たれた魚網がヌートリアを覆う…！
 
@@ -718,6 +717,7 @@ const SCRIPT_TEXT = `
 
 @bg classroom-front-1
 @chara friend-kari
+
 # 農 林雄
 なぁ水、ちょっと聞いていいか？
 
@@ -759,7 +759,6 @@ const SCRIPT_TEXT = `
 
 @bg classroom-front-2
 @chara ine-1 右 -> 中心
-@chara ricecooker-1 左 小
 #
 彼女に連れられ、誰もいない空き教室についた。
 
@@ -828,7 +827,6 @@ const SCRIPT_TEXT = `
 
 横に置いてあった炊飯器を使い、彼女から採れたご飯を炊いた
 
-@chara ricecooker-1 無
 できたご飯は片手に乗るぐらいの量しかなかった
 
 @bg off

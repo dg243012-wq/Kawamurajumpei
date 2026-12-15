@@ -61,7 +61,7 @@ const GAME_ASSETS = {
     "corridor-1": "./images/corridor-1.jpeg",
     "rooftop-1": "./images/rooftop-1.jpeg",
     "yard-1": "./images/yard-1.png",
-    "classroom-front-2": "./images/classroom-front-2.png",
+    "classroom-front-2": "./images/classroom-front-2.jpeg",
     "yard-2": "./images/yard-2.jpeg",
   },
   chara: {
@@ -761,10 +761,10 @@ const SCRIPT_TEXT = `
 
 @bg classroom-front-2
 @chara ine-1 右 -> 中心
+@chara ricecooker-1 左 極小
 #
 彼女に連れられ、誰もいない空き教室についた。
 
-@chara ricecooker-1 左 小
 そこには大量の稲を精米するための器具が置いてあり、稲さんの表情もどこか神妙な顔つきをしていた。
 
 # 農 林雄
@@ -842,7 +842,6 @@ const SCRIPT_TEXT = `
 @bg classroom-front-1
 生徒たちは大パニックになったが、教師たちは何かを悟ったように小さく涙を流していた
 
-@bg classroom-front-1
 私といえば、家でプランターを使った小さな稲作を始める準備をしている
 
 そして、進路を変えることにした

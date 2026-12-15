@@ -134,6 +134,112 @@
       color: #ffffff;
     }
 
+    /* ==================== GAME CLEAR 画面（タイトルと同デザイン） ==================== */
+    #clear-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 48;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: calc(var(--h) * 0.12) calc(var(--w) * 0.05) calc(var(--h) * 0.11);
+      background-color: #000000;
+      cursor: default;
+    }
+
+    #clear-bg {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    #clear-chara {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 88%;
+      max-width: 90%;
+      object-fit: contain;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #clear-header {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      max-width: 82%;
+    }
+
+    #clear-title-box {
+      background-color: #ffffff;
+      border: var(--border-w) solid #000000;
+      padding: calc(var(--h) * 0.028) calc(var(--w) * 0.05);
+    }
+
+    #clear-title {
+      font-size: calc(var(--w) * 0.048);
+      font-weight: 900;
+      color: #000000;
+      letter-spacing: 0.1em;
+      text-align: center;
+    }
+
+    #clear-score-box {
+      position: relative;
+      z-index: 3;
+      background-color: rgba(255, 255, 255, 0.95);
+      border: var(--border-w) solid #000000;
+      padding: calc(var(--h) * 0.03) calc(var(--w) * 0.045);
+      min-width: 44%;
+      max-width: 76%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: calc(var(--h) * 0.016);
+    }
+
+    #clear-sub {
+      font-size: calc(var(--w) * 0.021);
+      font-weight: 900;
+      color: #000000;
+      text-align: center;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    #clear-points-list {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: calc(var(--h) * 0.012);
+    }
+
+    .clear-point-row {
+      font-size: calc(var(--w) * 0.028);
+      font-weight: 900;
+      color: #000000;
+      letter-spacing: 0.04em;
+      text-align: center;
+    }
+
+    #clear-menu {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      width: 34%;
+    }
+
     /* ==================== GAME OVER 画面 ==================== */
     #gameover-screen {
       position: absolute;
@@ -550,6 +656,24 @@
       </div>
     </div>
 
+    <!-- ==================== GAME CLEAR 画面 ==================== -->
+    <div id="clear-screen" class="hidden">
+      <img id="clear-bg" src="" alt="">
+      <img id="clear-chara" class="hidden" src="" alt="">
+      <div id="clear-header">
+        <div id="clear-title-box">
+          <h2 id="clear-title">GAME CLEAR</h2>
+        </div>
+      </div>
+      <div id="clear-score-box">
+        <div id="clear-sub" class="hidden"></div>
+        <div id="clear-points-list"></div>
+      </div>
+      <div id="clear-menu">
+        <button type="button" id="btn-clear-title" class="title-btn">タイトルへ戻る</button>
+      </div>
+    </div>
+
     <!-- ==================== GAME OVER 画面 ==================== -->
     <div id="gameover-screen" class="hidden">
       <div id="gameover-title">GAME OVER</div>
@@ -619,7 +743,7 @@
   <script src="./scenario.js"></script>
 
   <script>
-    const SAVE_KEY = "novel_game_save_v13";
+    const SAVE_KEY = "novel_game_save_v14";
     const TEXT_SPEED_MS = 30;
     const SLIDE_DURATION_MS = 500;
     const FADE_DURATION_MS = 280;
@@ -636,6 +760,12 @@
     const titleTextBox = document.getElementById("title-text-box");
     const titleText = document.getElementById("title-text");
     const titleLogoImg = document.getElementById("title-logo-img");
+
+    const clearScreen = document.getElementById("clear-screen");
+    const clearBg = document.getElementById("clear-bg");
+    const clearChara = document.getElementById("clear-chara");
+    const clearSub = document.getElementById("clear-sub");
+    const clearPointsList = document.getElementById("clear-points-list");
 
     const gameoverScreen = document.getElementById("gameover-screen");
     const gameoverSub = document.getElementById("gameover-sub");
@@ -1227,7 +1357,7 @@
       return items;
     }
 
-    // ==================== タイトル画面 ====================
+    // ==================== タイトル画面 & クリア画面初期化 ====================
     function initTitleScreen() {
       if (typeof GAME_TITLE !== "undefined" && GAME_TITLE) {
         titleText.textContent = GAME_TITLE;
@@ -1238,14 +1368,19 @@
       if (titleBgSrc) {
         titleBg.src = titleBgSrc;
         titleBg.style.display = "block";
+        clearBg.src = titleBgSrc;
+        clearBg.style.display = "block";
       } else {
         titleBg.style.display = "none";
+        clearBg.style.display = "none";
       }
 
       const titleCharaSrc = resolveAsset("ui", "titleChara");
       if (titleCharaSrc) {
         titleChara.src = titleCharaSrc;
         titleChara.classList.remove("hidden");
+        clearChara.src = titleCharaSrc;
+        clearChara.classList.remove("hidden");
       }
 
       const logoSrc = resolveAsset("ui", "titleLogo");
@@ -1288,6 +1423,13 @@
         if (line === "@title" || line === "-> *title") {
           flushPendingPauseIfNeeded();
           steps.push({ type: "title" });
+          continue;
+        }
+
+        if (line === "@clear" || line.startsWith("@clear ") || line === "@gameclear" || line.startsWith("@gameclear ")) {
+          flushPendingPauseIfNeeded();
+          const subText = line.startsWith("@gameclear") ? line.slice(10).trim() : line.slice(6).trim();
+          steps.push({ type: "clear", text: subText });
           continue;
         }
 
@@ -1452,6 +1594,7 @@
       charaName.textContent = "";
       nameBox.classList.add("hidden");
       uiLayer.classList.remove("hidden");
+      clearScreen.classList.add("hidden");
       gameoverScreen.classList.add("hidden");
       gameoverSub.textContent = "";
       gameoverSub.classList.add("hidden");
@@ -1488,6 +1631,38 @@
       titleScreen.classList.remove("hidden");
     }
 
+    function showGameClear(subText = "") {
+      clearInterval(typingTimer);
+      isTyping = false;
+      hideChoices();
+      clearAllCharaObjects();
+      telopLayer.classList.add("hidden");
+      uiLayer.classList.add("hidden");
+      logModal.classList.add("hidden");
+      gameoverScreen.classList.add("hidden");
+      closeGlossary();
+
+      const expandedSub = expandVariables(subText, runtimeState.vars);
+      if (expandedSub) {
+        clearSub.textContent = expandedSub;
+        clearSub.classList.remove("hidden");
+      } else {
+        clearSub.textContent = "";
+        clearSub.classList.add("hidden");
+      }
+
+      clearPointsList.innerHTML = "";
+      const varsObj = runtimeState.vars || { "農家ポイント": 0 };
+      for (const [k, v] of Object.entries(varsObj)) {
+        const row = document.createElement("div");
+        row.className = "clear-point-row";
+        row.textContent = `${k}：${v} pt`;
+        clearPointsList.appendChild(row);
+      }
+
+      clearScreen.classList.remove("hidden");
+    }
+
     function showGameOver(subText = "") {
       clearInterval(typingTimer);
       isTyping = false;
@@ -1496,6 +1671,7 @@
       telopLayer.classList.add("hidden");
       uiLayer.classList.add("hidden");
       logModal.classList.add("hidden");
+      clearScreen.classList.add("hidden");
       closeGlossary();
 
       const expandedSub = expandVariables(subText, runtimeState.vars);
@@ -1640,6 +1816,7 @@
         charaLayer.classList.add("hidden");
         bgImage.style.display = "none";
 
+        clearScreen.classList.add("hidden");
         gameoverScreen.classList.add("hidden");
         hideChoices();
         clearInterval(typingTimer);
@@ -1667,12 +1844,18 @@
         runtimeState.lastCharaKey = applyCharacterBatch(charaBatch, runtimeState.lastCharaKey, skipTyping);
       }
 
+      if (step.type === "clear") {
+        showGameClear(step.text);
+        return;
+      }
+
       if (step.type === "gameover") {
         applyBgToScreen(runtimeState.bg);
         showGameOver(step.text);
         return;
       }
 
+      clearScreen.classList.add("hidden");
       gameoverScreen.classList.add("hidden");
       hideChoices();
       clearInterval(typingTimer);
@@ -1765,6 +1948,7 @@
     function advance() {
       if (!glossaryModal.classList.contains("hidden")) return;
       if (!titleScreen.classList.contains("hidden")) return;
+      if (!clearScreen.classList.contains("hidden")) return;
       if (!logModal.classList.contains("hidden")) return;
       if (!gameoverScreen.classList.contains("hidden")) {
         returnToTitle();
@@ -1863,12 +2047,24 @@
       showToast("ロードしました");
     });
 
+    document.getElementById("btn-clear-title").addEventListener("click", (e) => {
+      e.stopPropagation();
+      returnToTitle();
+    });
+
     gameContainer.addEventListener("click", advance);
     document.addEventListener("keydown", (e) => {
       if (!glossaryModal.classList.contains("hidden")) {
         if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           closeGlossary();
+        }
+        return;
+      }
+      if (!clearScreen.classList.contains("hidden")) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          returnToTitle();
         }
         return;
       }
